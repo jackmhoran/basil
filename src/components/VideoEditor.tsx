@@ -366,7 +366,7 @@ export function VideoEditor({
             <>
               <p className="font-semibold">Preparing video… {Math.round(phase.progress * 100)}%</p>
               <div className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-stone-700">
-                <div className="h-full bg-basil-400 transition-[width]" style={{ width: `${phase.progress * 100}%` }} />
+                <div className="h-full origin-left bg-basil-400" style={{ transform: `scaleX(${phase.progress})` }} />
               </div>
               <p className="text-xs text-stone-400">Keep this screen open.</p>
               <button type="button" className="btn text-stone-300" onClick={() => abort.current?.abort()}>
