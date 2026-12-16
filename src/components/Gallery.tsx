@@ -6,12 +6,12 @@ import { MediaTile } from './Media'
 /** Instagram-style grid: one tile per activity (its first media item). */
 export function Gallery({ items }: { items: Activity[] }) {
   return (
-    <div className="grid grid-cols-3 gap-0.5">
+    <div className="grid grid-cols-3 gap-1.5 px-3 pb-4">
       {items.map((a) => {
         const m = a.media[0]
         if (!m) return null
         return (
-          <Link key={a.id} to={`/a/${a.id}`} className="relative block aspect-square overflow-hidden bg-stone-200">
+          <Link key={a.id} to={`/a/${a.id}`} className="relative block aspect-square overflow-hidden rounded-tile bg-stone-200">
             <MediaTile media={m} className="h-full w-full" />
             {a.media.length > 1 && (
               <span className="absolute top-1.5 right-1.5 rounded bg-black/50 p-0.5 text-white">

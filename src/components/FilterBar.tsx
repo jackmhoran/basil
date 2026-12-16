@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { Search, X } from 'lucide-react'
 import { useTags, useTypes } from '../lib/queries'
+import { TypeMark } from './brand'
 
 export interface Filters {
   typeId: string | null
@@ -55,7 +56,8 @@ export function FilterBar({
             active={value.typeId === t.id}
             onClick={() => onChange({ ...value, typeId: value.typeId === t.id ? null : t.id, tagId: null })}
           >
-            {t.emoji} {t.name}
+            <TypeMark typeId={t.id} />
+            {t.name}
           </Chip>
         ))}
       </div>

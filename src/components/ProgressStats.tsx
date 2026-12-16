@@ -1,11 +1,12 @@
 import clsx from 'clsx'
-import { CalendarDays, Clock, Flame, Moon, Sun, Sunrise, Sunset, Timer, TrendingDown, TrendingUp, Trophy } from 'lucide-react'
+import { Moon, Sun, Sunrise, Sunset, TrendingDown, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTags, useTypes } from '../lib/queries'
 import { DAYPARTS, periodSummary, personalBests, rhythm, tagTotals, type Period, type PeriodTotals } from '../lib/stats'
 import { dayKey, formatDuration, keyToDate } from '../lib/time'
 import type { StatRow } from '../lib/types'
+import { HeroTile, TypeMark, typeColor } from './brand'
 
 const fmtDay = (key: string, year = false) =>
   keyToDate(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' })
@@ -14,132 +15,124 @@ const hoursShort = (s: number) => (s >= 36_000 ? `${Math.round(s / 3600)}h` : fo
 
 // --- Period summary -------------------------------------------------------------------
 
-const PERIODS: { id: Period; label: string; vs: string }[] = [
-  { id: 'week', label: 'Week', vs: 'last week' },
-  { id: 'month', label: 'Month', vs: 'last month' },
-  { id: 'year', label: 'Year', vs: 'last year' },
-  { id: 'all', label: 'All time', vs: '' },
+const PERIODS: { id: Period; short: string; vs: string }[] = [
+  { id: 'week', short: 'W', vs: 'last week' },
+  { id: 'month', short: 'M', vs: 'last month' },
+  { id: 'year', short: 'Y', vs: 'last year' },
+  { id: 'all', short: 'All', vs: '' },
 ]
 
-function Delta({ now, before, time }: { now: number; before: number; time?: boolean }) {
-  const diff = now - before
-  if (diff === 0 || (now === 0 && before === 0)) return <span className="text-[11px] text-stone-400">same</span>
-  const up = diff > 0
-  const Icon = up ? TrendingUp : TrendingDown
-  return (
-    <span className={clsx('inline-flex items-center gap-0.5 text-[11px] font-medium', up ? 'text-basil-700' : 'text-stone-500')}>
-      <Icon className="h-3 w-3" />
-      {time ? formatDuration(Math.abs(diff)) : Math.abs(diff)}
-    </span>
-  )
+/** Big number split for the hero: "10h" large, "5m" small. */
+function heroParts(seconds: number): [string, string] {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  if (h) return [`${h}h`, m ? `${m}m` : '']
+  return [`${m}m`, '']
 }
 
-export function PeriodSummaryCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
+export function PeriodHero({ rows, tz, className }: { rows: StatRow[]; tz: string; className?: string }) {
   const [period, setPeriod] = useState<Period>('month')
   const s = useMemo(() => periodSummary(rows, tz, period), [rows, tz, period])
   const p = PERIODS.find((x) => x.id === period)!
-  const stats: { key: keyof PeriodTotals; label: string; fmt: (n: number) => string; time?: boolean }[] = [
-    { key: 'sessions', label: 'Sessions', fmt: String },
-    { key: 'activeDays', label: 'Active days', fmt: String },
-    { key: 'avgSession', label: 'Avg session', fmt: (n) => (n ? formatDuration(n) : '–'), time: true },
-  ]
-  const subtitle =
+  const label =
     period === 'all'
       ? s.current.sessions
         ? `Since ${fmtDay(s.start, true)}`
-        : 'Nothing yet'
+        : 'All time'
       : period === 'week'
-        ? `Since Monday, ${fmtDay(s.start)}`
+        ? 'This week'
         : period === 'month'
-          ? keyToDate(s.start).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+          ? keyToDate(s.start).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' })
           : s.start.slice(0, 4)
+  const [big, small] = heroParts(s.current.seconds)
+  const diff = s.previous ? s.current.seconds - s.previous.seconds : 0
+  const stats: { key: keyof PeriodTotals; label: string; fmt: (n: number) => string }[] = [
+    { key: 'sessions', label: 'Sessions', fmt: String },
+    { key: 'activeDays', label: 'Active days', fmt: String },
+    { key: 'avgSession', label: 'Avg session', fmt: (n) => (n ? formatDuration(n) : '–') },
+  ]
 
   return (
-    <section className="card p-4">
-      <div className="seg mb-4">
-        {PERIODS.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            onClick={() => setPeriod(x.id)}
-            className={clsx(period === x.id ? 'seg-on' : 'seg-item', 'h-8 text-xs')}
-          >
-            {x.label}
-          </button>
-        ))}
-      </div>
-      <div className="flex items-end justify-between gap-2">
-        <div>
-          <div className="text-xs text-stone-500">{subtitle}</div>
-          <div className="display text-[40px] leading-tight">{s.current.seconds ? formatDuration(s.current.seconds) : '0m'}</div>
+    <HeroTile className={clsx('p-4', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-medium tracking-[0.06em] text-white/75 uppercase">{label}</span>
+        <div className="flex rounded-full bg-black/10 p-0.5">
+          {PERIODS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={() => setPeriod(x.id)}
+              className={clsx('h-6 rounded-full px-2.5 text-[11px] font-semibold transition', period === x.id ? 'bg-white text-basil-800' : 'text-white/75')}
+            >
+              {x.short}
+            </button>
+          ))}
         </div>
-        {s.previous && (
-          <div className="pb-1 text-right">
-            <Delta now={s.current.seconds} before={s.previous.seconds} time />
-            <div className="text-[11px] text-stone-400">vs this point {p.vs}</div>
-          </div>
-        )}
       </div>
-      <div className="mt-4 grid grid-cols-3 divide-x divide-stone-200 border-t border-stone-200 pt-3">
+      <div className="display mt-4 text-[68px] leading-[0.88] tracking-[-0.05em]">
+        {big}
+        {small && <span className="text-[30px] text-white/65"> {small}</span>}
+      </div>
+      {s.previous && (
+        <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium">
+          {diff === 0 ? (
+            `Same as this point ${p.vs}`
+          ) : (
+            <>
+              {diff > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+              {formatDuration(Math.abs(diff))} {diff > 0 ? 'more' : 'less'} than {p.vs}
+            </>
+          )}
+        </div>
+      )}
+      <div className="mt-4 grid grid-cols-3 border-t border-white/15 pt-3">
         {stats.map((st) => (
-          <div key={st.key} className="px-2 first:pl-0">
-            <div className="display text-xl">{st.fmt(s.current[st.key])}</div>
-            <div className="text-[11px] text-stone-500">{st.label}</div>
-            {s.previous && <Delta now={s.current[st.key]} before={s.previous[st.key]} time={st.time} />}
+          <div key={st.key}>
+            <div className="display text-xl leading-tight">{st.fmt(s.current[st.key])}</div>
+            <div className="text-[11px] text-white/70">{st.label}</div>
           </div>
         ))}
       </div>
-    </section>
+    </HeroTile>
   )
 }
 
 // --- Personal bests -------------------------------------------------------------------
 
-export function BestsCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
+export function BestTiles({ rows, tz }: { rows: StatRow[]; tz: string }) {
   const b = useMemo(() => personalBests(rows, tz), [rows, tz])
   if (!b.longestSession) return null
   const longestDay = dayKey(b.longestSession.started_at, tz)
   const tiles = [
-    {
-      icon: Timer,
-      label: 'Longest session',
-      value: formatDuration(b.longestSession.duration_seconds),
-      sub: fmtDay(longestDay, true),
-      to: `/a/${b.longestSession.id}`,
-    },
-    { icon: CalendarDays, label: 'Biggest day', value: formatDuration(b.bestDay!.seconds), sub: fmtDay(b.bestDay!.key, true) },
-    { icon: Clock, label: 'Biggest week', value: formatDuration(b.bestWeek!.seconds), sub: `Week of ${fmtDay(b.bestWeek!.key)}` },
-    { icon: Flame, label: 'Best day streak', value: `${b.longestDailyStreak} day${b.longestDailyStreak === 1 ? '' : 's'}` },
-    { icon: Flame, label: 'Best week streak', value: `${b.longestWeeklyStreak} wk${b.longestWeeklyStreak === 1 ? '' : 's'}` },
-    { icon: Trophy, label: 'Sessions logged', value: String(b.totalSessions), sub: `Since ${fmtDay(b.firstDay!, true)}` },
+    { label: 'Longest session', value: formatDuration(b.longestSession.duration_seconds), sub: fmtDay(longestDay, true), to: `/a/${b.longestSession.id}` },
+    { label: 'Biggest day', value: formatDuration(b.bestDay!.seconds), sub: fmtDay(b.bestDay!.key, true) },
+    { label: 'Biggest week', value: formatDuration(b.bestWeek!.seconds), sub: `Week of ${fmtDay(b.bestWeek!.key)}` },
+    { label: 'Sessions', value: String(b.totalSessions), sub: `Since ${fmtDay(b.firstDay!, true)}` },
+    { label: 'Best day streak', value: `${b.longestDailyStreak}`, sub: b.longestDailyStreak === 1 ? 'day' : 'days in a row' },
+    { label: 'Best week streak', value: `${b.longestWeeklyStreak}`, sub: b.longestWeeklyStreak === 1 ? 'week' : 'weeks in a row' },
   ]
   return (
-    <section className="card p-4">
-      <h3 className="mb-3 text-lg font-semibold">Personal bests</h3>
-      <div className="grid grid-cols-2 gap-2">
-        {tiles.map((t) => {
-          const body = (
-            <>
-              <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
-                <t.icon className="h-3.5 w-3.5 text-basil-600" />
-                {t.label}
-              </div>
-              <div className="display mt-1 text-[22px] leading-tight">{t.value}</div>
-              {t.sub && <div className="text-[11px] text-stone-400">{t.sub}</div>}
-            </>
-          )
-          return t.to ? (
-            <Link key={t.label} to={t.to} className="tile p-3 transition active:scale-[0.98]">
-              {body}
-            </Link>
-          ) : (
-            <div key={t.label} className="tile p-3">
-              {body}
-            </div>
-          )
-        })}
-      </div>
-    </section>
+    <>
+      <h3 className="eyebrow col-span-2 px-1 pt-3">Personal bests</h3>
+      {tiles.map((t) => {
+        const body = (
+          <>
+            <div className="eyebrow">{t.label}</div>
+            <div className="display mt-1.5 text-[26px] leading-none">{t.value}</div>
+            <div className="mt-1 text-[11px] text-stone-500">{t.sub}</div>
+          </>
+        )
+        return t.to ? (
+          <Link key={t.label} to={t.to} className="card p-4 transition active:scale-[0.98]">
+            {body}
+          </Link>
+        ) : (
+          <div key={t.label} className="card p-4">
+            {body}
+          </div>
+        )
+      })}
+    </>
   )
 }
 
@@ -158,9 +151,9 @@ export function RhythmCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
   const maxPart = Math.max(...r.daypart)
 
   return (
-    <section className="card p-4">
-      <h3 className="text-lg font-semibold">Your rhythm</h3>
-      <p className="mb-3 text-xs text-stone-500">
+    <section className="card col-span-2 p-4">
+      <h3 className="eyebrow">Your rhythm</h3>
+      <p className="mt-1 mb-3 text-sm text-stone-500">
         {sel === null ? (
           <>
             You create most on <b className="text-stone-800">{WEEKDAYS[top]}s</b>
@@ -220,7 +213,23 @@ export function RhythmCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
 
 // --- Ranked bars: time by type, top tags ------------------------------------------------
 
-function RankedBar({ label, seconds, max, share, onClick, sub }: { label: React.ReactNode; seconds: number; max: number; share: number; onClick: () => void; sub?: string }) {
+function RankedBar({
+  label,
+  seconds,
+  max,
+  share,
+  onClick,
+  sub,
+  color,
+}: {
+  label: React.ReactNode
+  seconds: number
+  max: number
+  share: number
+  onClick: () => void
+  sub?: string
+  color?: string
+}) {
   return (
     <li>
       <button type="button" onClick={onClick} className="block w-full rounded-lg py-1 text-left active:bg-stone-100">
@@ -231,8 +240,8 @@ function RankedBar({ label, seconds, max, share, onClick, sub }: { label: React.
           </span>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
-            <div className="h-full rounded-full bg-basil-500" style={{ width: `${Math.max(2, (seconds / max) * 100)}%` }} />
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-paper">
+            <div className="h-full rounded-full bg-basil-500" style={{ width: `${Math.max(2, (seconds / max) * 100)}%`, background: color }} />
           </div>
           {sub && <span className="w-16 shrink-0 text-right text-[10px] text-stone-400">{sub}</span>}
         </div>
@@ -257,17 +266,19 @@ export function TypeBreakdownCard({ rows, onPick }: { rows: StatRow[]; onPick: (
   const total = list.reduce((s, [, v]) => s + v.seconds, 0) || 1
   const max = list[0][1].seconds
   return (
-    <section className="card p-4">
-      <h3 className="mb-2 text-lg font-semibold">Time by type</h3>
+    <section className="card col-span-2 p-4">
+      <h3 className="eyebrow mb-2">Time by type</h3>
       <ul className="space-y-1.5">
         {list.map(([id, v]) => (
           <RankedBar
             key={id}
             label={
-              <>
-                {byId.get(id)?.emoji} {byId.get(id)?.name ?? id}
-              </>
+              <span className="inline-flex items-center gap-2">
+                <TypeMark typeId={id} />
+                {byId.get(id)?.name ?? id}
+              </span>
             }
+            color={typeColor(id)}
             seconds={v.seconds}
             max={max}
             share={Math.round((v.seconds / total) * 100)}
@@ -287,16 +298,16 @@ export function TopTagsCard({ rows, onPick }: { rows: StatRow[]; onPick: (typeId
   const total = rows.reduce((s, r) => s + r.duration_seconds, 0) || 1
   const max = list[0].seconds
   return (
-    <section className="card p-4">
-      <h3 className="text-lg font-semibold">Top tags</h3>
-      <p className="mb-2 text-xs text-stone-500">Tap one to see only those sessions.</p>
+    <section className="card col-span-2 p-4">
+      <h3 className="eyebrow">Top tags</h3>
+      <p className="mt-1 mb-2 text-sm text-stone-500">Tap one to see only those sessions.</p>
       <ul className="space-y-1.5">
         {list.map((t) => {
           const tag = byId.get(t.tagId)!
           return (
             <RankedBar
               key={t.tagId}
-              label={<span className="text-basil-800">#{tag.name}</span>}
+              label={<span className="text-stone-800">#{tag.name}</span>}
               seconds={t.seconds}
               max={max}
               share={Math.round((t.seconds / total) * 100)}

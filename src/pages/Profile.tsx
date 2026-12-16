@@ -1,19 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Flame, Settings } from 'lucide-react'
+import { Flame, FolderOpen, Images, SearchX, Settings, Sprout } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ActivityCard } from '../components/ActivityCard'
 import { FilterBar, type Filters } from '../components/FilterBar'
 import { Gallery } from '../components/Gallery'
 import { Heatmap } from '../components/Heatmap'
-import { BestsCard, PeriodSummaryCard, RhythmCard, TopTagsCard, TypeBreakdownCard } from '../components/ProgressStats'
+import { BestTiles, PeriodHero, RhythmCard, TopTagsCard, TypeBreakdownCard } from '../components/ProgressStats'
 import { WeeklyChart } from '../components/WeeklyChart'
 import { Avatar, Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
 import { fetchFollowCounts, fetchFollowingIds, fetchProfileByUsername, fetchStatRows, setFollow } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { useActivityList } from '../lib/queries'
-import { computeStreaks, dayKey, weekKey } from '../lib/time'
+import { addDays, computeStreaks, dayKey, weekKey } from '../lib/time'
 import type { Profile as P, StatRow } from '../lib/types'
 
 type View = 'progress' | 'activities' | 'gallery'
@@ -23,7 +23,7 @@ export function Profile() {
   const q = useQuery({ queryKey: ['profile', 'username', username], queryFn: () => fetchProfileByUsername(username!) })
   if (q.isPending) return <PageSpinner />
   if (q.error) return <ErrorNote error={q.error} />
-  if (!q.data) return <Empty icon="🔎" title={`No one called @${username}`} />
+  if (!q.data) return <Empty icon={<SearchX className="h-7 w-7" />} title={`No one called @${username}`} />
   return <ProfileView key={q.data.id} profile={q.data} />
 }
 
@@ -57,22 +57,26 @@ function ProfileView({ profile }: { profile: P }) {
 
   return (
     <div>
-      <Header profile={profile} isMe={profile.id === me.id} streaks={streaks} totalSeconds={(stats.data ?? []).reduce((s, r) => s + r.duration_seconds, 0)} />
+      <Header profile={profile} isMe={profile.id === me.id} />
 
-      <div className="sticky top-14 z-10 bg-paper/80 px-4 py-2 backdrop-blur-xl">
-        <div className="seg">
-          {(['progress', 'activities', 'gallery'] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={clsx(view === v ? 'seg-on' : 'seg-item', 'capitalize')}>
-              {v}
-            </button>
-          ))}
-        </div>
+      <div className="sticky top-14 z-10 flex gap-1.5 bg-paper/85 px-4 py-2.5 backdrop-blur-xl backdrop-saturate-150">
+        {(['progress', 'activities', 'gallery'] as const).map((v) => (
+          <button key={v} onClick={() => setView(v)} className={clsx(view === v ? 'chip-on' : 'chip-off', 'h-8 capitalize')}>
+            {v}
+          </button>
+        ))}
       </div>
 
       {view === 'progress' && (
-        <div className="space-y-4 p-4">
-          <FilterBar value={{ ...filters, q: '' }} onChange={setFilters} typeIds={usedTypes} />
-          {stats.isPending ? <PageSpinner /> : <Progress rows={stats.data ?? []} tz={tz} filters={filters} setFilters={setFilters} />}
+        <div className="space-y-3 px-3 pt-1 pb-4">
+          <div className="px-1">
+            <FilterBar value={{ ...filters, q: '' }} onChange={setFilters} typeIds={usedTypes} />
+          </div>
+          {stats.isPending ? (
+            <PageSpinner />
+          ) : (
+            <Progress rows={stats.data ?? []} tz={tz} filters={filters} setFilters={setFilters} streaks={streaks} />
+          )}
         </div>
       )}
       {view === 'activities' && <ActivitiesTab profile={profile} filters={filters} setFilters={setFilters} usedTypes={usedTypes} />}
@@ -81,17 +85,7 @@ function ProfileView({ profile }: { profile: P }) {
   )
 }
 
-function Header({
-  profile,
-  isMe,
-  streaks,
-  totalSeconds,
-}: {
-  profile: P
-  isMe: boolean
-  streaks: ReturnType<typeof computeStreaks>
-  totalSeconds: number
-}) {
+function Header({ profile, isMe }: { profile: P; isMe: boolean }) {
   const me = useMe()
   const qc = useQueryClient()
   const counts = useQuery({ queryKey: ['followCounts', profile.id], queryFn: () => fetchFollowCounts(profile.id) })
@@ -113,24 +107,17 @@ function Header({
     }
   }
 
-  const total = totalSeconds < 3600 ? `${Math.floor(totalSeconds / 60)}m` : `${Math.floor(totalSeconds / 3600)}h`
   return (
-    <div className="px-4 pt-4 pb-2">
-      <div className="flex items-center gap-4">
-        <div className="rounded-full bg-surface p-1 shadow-card">
-          <Avatar profile={profile} size={72} />
-        </div>
+    <div className="px-4 pt-2 pb-1">
+      <div className="flex items-center gap-3">
+        <Avatar profile={profile} size={48} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[26px] leading-tight font-semibold">{profile.display_name || profile.username}</h1>
-          <p className="text-sm text-stone-500">@{profile.username}</p>
-          <div className="mt-1.5 flex gap-4 text-sm">
-            <span>
-              <b className="font-semibold tabular-nums">{counts.data?.followers ?? '–'}</b> <span className="text-stone-500">followers</span>
-            </span>
-            <span>
-              <b className="font-semibold tabular-nums">{counts.data?.following ?? '–'}</b> <span className="text-stone-500">following</span>
-            </span>
-          </div>
+          <h1 className="truncate font-sans text-xl leading-tight font-semibold tracking-[-0.025em]">{profile.display_name || profile.username}</h1>
+          <p className="truncate font-mono text-[11px] text-stone-500">@{profile.username}</p>
+          <p className="text-xs text-stone-500">
+            <b className="font-semibold text-ink tabular-nums">{counts.data?.followers ?? '–'}</b> followers ·{' '}
+            <b className="font-semibold text-ink tabular-nums">{counts.data?.following ?? '–'}</b> following
+          </p>
         </div>
         {isMe ? (
           <Link to="/settings" className="icon-btn bg-surface shadow-card" aria-label="Edit profile">
@@ -142,32 +129,86 @@ function Header({
           </button>
         )}
       </div>
-      {profile.bio && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-stone-700">{profile.bio}</p>}
-      <div className="card mt-4 grid grid-cols-3 divide-x divide-stone-200/70 py-3">
-        <StreakStat label="Day streak" value={streaks.daily} hot={streaks.activeToday} />
-        <StreakStat label="Week streak" value={streaks.weekly} hot={streaks.activeThisWeek} />
-        <div className="px-4">
-          <div className="display text-[28px] leading-none">{total}</div>
-          <div className="mt-1 text-xs text-stone-500">All-time</div>
+      {profile.bio && <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-stone-600">{profile.bio}</p>}
+    </div>
+  )
+}
+
+const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+/** Day streak + this week's days, and week streak + recent weeks. Always over all activity, not the filter. */
+function StreakTiles({ rows, tz, streaks }: { rows: StatRow[]; tz: string; streaks: ReturnType<typeof computeStreaks> }) {
+  const today = dayKey(new Date(), tz)
+  const monday = weekKey(today)
+  const { days, weeks } = useMemo(() => {
+    const days = new Set<string>()
+    const weeks = new Map<string, number>()
+    for (const r of rows) {
+      const d = dayKey(r.started_at, tz)
+      days.add(d)
+      weeks.set(weekKey(d), (weeks.get(weekKey(d)) ?? 0) + r.duration_seconds)
+    }
+    return { days, weeks }
+  }, [rows, tz])
+  const recent = Array.from({ length: 8 }, (_, i) => weeks.get(addDays(monday, -7 * (7 - i))) ?? 0)
+  const maxWeek = Math.max(1, ...recent)
+
+  return (
+    <>
+      <div className="card p-4">
+        <div className="flex items-center gap-1.5">
+          <span className="display text-[40px] leading-none">{streaks.daily}</span>
+          <Flame className={clsx('h-5 w-5', streaks.daily ? 'text-ember-500' : 'text-stone-300', streaks.activeToday && 'fill-ember-400')} />
+        </div>
+        <div className="mt-1 text-xs text-stone-500">day streak</div>
+        <div className="mt-3 flex gap-1">
+          {WEEKDAY_LETTERS.map((l, i) => {
+            const key = addDays(monday, i)
+            const on = days.has(key)
+            return (
+              <div key={i} className="flex flex-1 flex-col items-center gap-1">
+                <span
+                  className={clsx(
+                    'h-1.5 w-full rounded-full',
+                    on ? 'bg-ember-500' : key === today ? 'bg-ember-100' : key > today ? 'bg-stone-100' : 'bg-stone-200',
+                  )}
+                />
+                <span className={clsx('text-[9px] font-medium', key === today ? 'text-ink' : 'text-stone-400')}>{l}</span>
+              </div>
+            )
+          })}
         </div>
       </div>
-    </div>
-  )
-}
-
-function StreakStat({ label, value, hot }: { label: string; value: number; hot: boolean }) {
-  return (
-    <div className="px-4">
-      <div className="flex items-center gap-1">
-        <span className="display text-[28px] leading-none">{value}</span>
-        <Flame className={clsx('h-5 w-5', value > 0 ? (hot ? 'fill-ember-400 text-ember-500' : 'text-ember-400') : 'text-stone-300')} />
+      <div className="card p-4">
+        <span className="display text-[40px] leading-none">{streaks.weekly}</span>
+        <div className="mt-1 text-xs text-stone-500">{streaks.weekly === 1 ? 'week in a row' : 'weeks in a row'}</div>
+        <div className="mt-3 flex h-[26px] items-end gap-[3px]">
+          {recent.map((sec, i) => (
+            <span
+              key={i}
+              className={clsx('flex-1 rounded-[3px]', i === recent.length - 1 ? 'bg-ink' : 'bg-stone-200')}
+              style={{ height: `${Math.max(8, (sec / maxWeek) * 100)}%` }}
+            />
+          ))}
+        </div>
       </div>
-      <div className="mt-1 text-xs text-stone-500">{label}</div>
-    </div>
+    </>
   )
 }
 
-function Progress({ rows, tz, filters, setFilters }: { rows: StatRow[]; tz: string; filters: Filters; setFilters: (f: Filters) => void }) {
+function Progress({
+  rows,
+  tz,
+  filters,
+  setFilters,
+  streaks,
+}: {
+  rows: StatRow[]
+  tz: string
+  filters: Filters
+  setFilters: (f: Filters) => void
+  streaks: ReturnType<typeof computeStreaks>
+}) {
   const filtered = useMemo(
     () =>
       rows.filter(
@@ -188,23 +229,24 @@ function Progress({ rows, tz, filters, setFilters }: { rows: StatRow[]; tz: stri
   }, [filtered, tz])
   const thisWeek = weekKey(dayKey(new Date(), tz))
 
-  if (rows.length === 0) return <Empty icon="🌱" title="No activity yet">Record a session to start the streak.</Empty>
-  if (filtered.length === 0) return <Empty icon="🔍" title="No sessions match these filters" />
+  if (rows.length === 0) return <Empty icon={<Sprout className="h-7 w-7" />} title="No activity yet">Record a session to start the streak.</Empty>
+  if (filtered.length === 0) return <Empty icon={<SearchX className="h-7 w-7" />} title="No sessions match these filters" />
 
   return (
-    <>
-      <PeriodSummaryCard rows={filtered} tz={tz} />
-      <section className="card p-4">
+    <div className="grid grid-cols-2 gap-2">
+      <PeriodHero rows={filtered} tz={tz} className="col-span-2" />
+      <StreakTiles rows={rows} tz={tz} streaks={streaks} />
+      <section className="card col-span-2 p-4">
         <Heatmap perDay={perDay} tz={tz} />
       </section>
-      <section className="card p-4">
+      <section className="card col-span-2 p-4">
         <WeeklyChart perWeek={perWeek} thisWeek={thisWeek} />
       </section>
-      <BestsCard rows={filtered} tz={tz} />
-      <RhythmCard rows={filtered} tz={tz} />
       {!filters.typeId && <TypeBreakdownCard rows={filtered} onPick={(typeId) => setFilters({ ...filters, typeId, tagId: null })} />}
+      <RhythmCard rows={filtered} tz={tz} />
       {!filters.tagId && <TopTagsCard rows={filtered} onPick={(typeId, tagId) => setFilters({ ...filters, typeId, tagId })} />}
-    </>
+      <BestTiles rows={filtered} tz={tz} />
+    </div>
   )
 }
 
@@ -231,11 +273,13 @@ function ActivitiesTab({
   const q = useDebounced(filters.q)
   const list = useActivityList(['profile', profile.id], { userIds: [profile.id], typeId: filters.typeId, tagId: filters.tagId, q })
   return (
-    <div className="space-y-3 p-3">
-      <FilterBar value={filters} onChange={setFilters} search typeIds={usedTypes} />
+    <div className="space-y-3 px-3 pt-1 pb-4">
+      <div className="px-1">
+        <FilterBar value={filters} onChange={setFilters} search typeIds={usedTypes} />
+      </div>
       {list.isPending && <PageSpinner />}
       <ErrorNote error={list.error} />
-      {list.isSuccess && list.items.length === 0 && <Empty icon="🗂️" title="Nothing here" />}
+      {list.isSuccess && list.items.length === 0 && <Empty icon={<FolderOpen className="h-7 w-7" />} title="Nothing here" />}
       {list.items.map((a) => (
         <ActivityCard key={a.id} activity={a} />
       ))}
@@ -250,7 +294,7 @@ function GalleryTab({ profile }: { profile: P }) {
     <div>
       {list.isPending && <PageSpinner />}
       <ErrorNote error={list.error} />
-      {list.isSuccess && list.items.length === 0 && <Empty icon="🖼️" title="No media yet">Photos, video and audio from activities show up here.</Empty>}
+      {list.isSuccess && list.items.length === 0 && <Empty icon={<Images className="h-7 w-7" />} title="No media yet">Photos, video and audio from activities show up here.</Empty>}
       <Gallery items={list.items} />
       <LoadMore hasNext={!!list.hasNextPage} loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()} />
     </div>

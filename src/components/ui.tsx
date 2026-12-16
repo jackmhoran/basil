@@ -20,7 +20,7 @@ export function PageSpinner() {
 export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-16 text-center">
-      {icon && <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface text-3xl shadow-card">{icon}</div>}
+      {icon && <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface text-basil-600 shadow-card">{icon}</div>}
       <p className="font-display text-xl font-semibold tracking-tight">{title}</p>
       {children && <div className="mt-1.5 max-w-xs text-sm text-stone-500">{children}</div>}
     </div>

@@ -3,7 +3,7 @@ import { addDays, dayKey, formatDuration, weekKey } from '../lib/time'
 
 const WEEKS = 53
 // Sequential: one hue (basil), light -> dark. Level 0 = no activity.
-const LEVELS = ['bg-stone-200', 'bg-basil-200', 'bg-basil-400', 'bg-basil-600', 'bg-basil-800']
+const LEVELS = ['bg-stone-200/80', 'bg-basil-200', 'bg-basil-400', 'bg-basil-600', 'bg-basil-800']
 const DAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', '']
 
 function level(seconds: number) {
@@ -39,8 +39,11 @@ export function Heatmap({ perDay, tz }: { perDay: Map<string, number>; tz: strin
 
   return (
     <div>
-      <div className="mb-2 flex items-baseline justify-between text-sm">
-        <span className="font-semibold">{activeDays} active {activeDays === 1 ? 'day' : 'days'} in the last year</span>
+      <div className="mb-3 flex items-baseline justify-between">
+        <span className="eyebrow">Last 12 months</span>
+        <span className="eyebrow text-ink">
+          {activeDays} active {activeDays === 1 ? 'day' : 'days'}
+        </span>
       </div>
       <div className="flex gap-1">
         <div className="grid shrink-0 grid-rows-7 gap-[3px] pt-4 text-[9px] leading-[11px] text-stone-400">
@@ -70,8 +73,8 @@ export function Heatmap({ perDay, tz }: { perDay: Map<string, number>; tz: strin
                     disabled={c.future}
                     onClick={() => setSelected(c.key === selected ? null : c.key)}
                     title={`${c.key}: ${c.seconds ? formatDuration(c.seconds) : 'no activity'}`}
-                    className={`h-[11px] w-[11px] rounded-[2px] ${c.future ? 'bg-transparent' : LEVELS[level(c.seconds)]} ${
-                      c.key === selected ? 'ring-2 ring-stone-900 ring-offset-1' : ''
+                    className={`h-[11px] w-[11px] rounded-full ${c.future ? 'bg-transparent' : LEVELS[level(c.seconds)]} ${
+                      c.key === selected ? 'ring-2 ring-ink ring-offset-1' : ''
                     }`}
                   />
                 ))}
@@ -91,7 +94,7 @@ export function Heatmap({ perDay, tz }: { perDay: Map<string, number>; tz: strin
         <span className="flex items-center gap-1">
           Less
           {LEVELS.map((l) => (
-            <span key={l} className={`h-[10px] w-[10px] rounded-[2px] ${l}`} />
+            <span key={l} className={`h-[10px] w-[10px] rounded-full ${l}`} />
           ))}
           More
         </span>

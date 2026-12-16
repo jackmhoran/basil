@@ -1,6 +1,7 @@
+import { TypeMark } from '../components/brand'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Globe, ImagePlus, Lock, Music, Pause, Play, X } from 'lucide-react'
+import { Globe, ImagePlus, Lock, Music, Pause, Play, SearchX, X } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { MediaTile } from '../components/Media'
@@ -54,7 +55,7 @@ export function EditActivity() {
   const me = useMe()
   const q = useQuery({ queryKey: ['activity', id], queryFn: () => fetchActivity(id!) })
   if (q.isPending) return <PageSpinner />
-  if (!q.data || q.data.user_id !== me.id) return <Empty icon="🤷" title="Activity not found" />
+  if (!q.data || q.data.user_id !== me.id) return <Empty icon={<SearchX className="h-7 w-7" />} title="Activity not found" />
   const a = q.data
   return (
     <ActivityForm
@@ -201,7 +202,8 @@ function ActivityForm({
               }}
               className={typeId === t.id ? 'chip-on' : 'chip-off'}
             >
-              {t.emoji} {t.name}
+              <TypeMark typeId={t.id} />
+              {t.name}
             </button>
           ))}
         </div>

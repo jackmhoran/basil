@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Sprout } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ActivityCard } from '../components/ActivityCard'
 import { Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
@@ -13,11 +14,11 @@ export function Feed() {
   const list = useActivityList(['feed', me.id], { userIds }, !!userIds)
 
   return (
-    <div className="space-y-4 p-4 pt-2">
+    <div className="space-y-2.5 px-3 pt-1 pb-4">
       {(following.isPending || list.isPending) && <PageSpinner />}
       <ErrorNote error={following.error ?? list.error} />
       {list.isSuccess && list.items.length === 0 && (
-        <Empty icon="🌱" title="Your feed is empty">
+        <Empty icon={<Sprout className="h-7 w-7" />} title="Your feed is empty">
           <Link to="/record" className="font-semibold text-ink underline decoration-basil-400 decoration-2 underline-offset-4">
             Record a session
           </Link>{' '}

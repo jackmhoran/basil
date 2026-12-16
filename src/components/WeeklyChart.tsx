@@ -20,8 +20,8 @@ export function WeeklyChart({ perWeek, thisWeek, weeks = 12 }: { perWeek: Map<st
   return (
     <div>
       <div className="mb-3 text-sm">
-        <span className="text-stone-500">{sel.key === thisWeek ? 'This week' : `Week of ${fmtWeek(sel.key)}`}</span>
-        <div className="display text-[32px] leading-tight">{sel.seconds ? formatDuration(sel.seconds) : '0m'}</div>
+        <span className="eyebrow">{sel.key === thisWeek ? 'This week' : `Week of ${fmtWeek(sel.key)}`}</span>
+        <div className="display mt-1 text-[32px] leading-tight">{sel.seconds ? formatDuration(sel.seconds) : '0m'}</div>
         <div className="text-[11px] text-stone-400">Tap a bar to see that week</div>
       </div>
       <div className="relative flex h-32 items-end gap-[2px] border-b border-stone-200">
@@ -42,7 +42,7 @@ export function WeeklyChart({ perWeek, thisWeek, weeks = 12 }: { perWeek: Map<st
           >
             <div
               className={`w-full rounded-t-[4px] transition ${
-                d.key === sel.key ? 'bg-basil-600' : 'bg-basil-300 group-hover:bg-basil-400'
+                d.key === sel.key ? 'bg-basil-600' : 'bg-basil-200 group-hover:bg-basil-300'
               }`}
               style={{ height: d.seconds ? `${Math.max(3, (d.seconds / max) * 100)}%` : 0 }}
             />

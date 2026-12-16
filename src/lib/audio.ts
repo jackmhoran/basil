@@ -19,6 +19,16 @@ el?.addEventListener('play', () => {
   playing = true
   emit()
 })
+// Progress (0..1) of the current clip, for waveform players. Throttled by the browser (~4/s).
+let progress = 0
+el?.addEventListener('timeupdate', () => {
+  progress = el.duration ? el.currentTime / el.duration : 0
+  emit()
+})
+el?.addEventListener('ended', () => {
+  progress = 0
+  emit()
+})
 
 export const audioPlayer = {
   toggle(id: string, url: string) {
@@ -37,9 +47,23 @@ export const audioPlayer = {
   stop() {
     el?.pause()
   },
+  /** Jump to a fraction (0..1) of the clip, starting it if it isn't the current one. */
+  seek(id: string, url: string, fraction: number) {
+    if (!el) return
+    const go = () => {
+      if (el.duration) el.currentTime = fraction * el.duration
+      void el.play()
+    }
+    if (current !== id) {
+      current = id
+      el.src = url
+      el.addEventListener('loadedmetadata', go, { once: true })
+      emit()
+    } else go()
+  },
 }
 
-let snapshot: { current: string | null; playing: boolean } = { current, playing }
+let snapshot: { current: string | null; playing: boolean; progress: number } = { current, playing, progress }
 export function useAudioPlayer() {
   return useSyncExternalStore(
     (cb) => {
@@ -47,7 +71,7 @@ export function useAudioPlayer() {
       return () => listeners.delete(cb)
     },
     () => {
-      if (snapshot.current !== current || snapshot.playing !== playing) snapshot = { current, playing }
+      if (snapshot.current !== current || snapshot.playing !== playing || snapshot.progress !== progress) snapshot = { current, playing, progress }
       return snapshot
     },
   )

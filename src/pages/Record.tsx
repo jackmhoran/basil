@@ -1,9 +1,13 @@
 import clsx from 'clsx'
-import { Pause, Play, Square, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Flame, Pause, PenLine, Play, Square, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { HeroTile, TypeMark } from '../components/brand'
+import { fetchStatRows } from '../lib/api'
+import { useMe } from '../lib/auth'
 import { useTypes } from '../lib/queries'
-import { formatClock } from '../lib/time'
+import { computeStreaks, dayKey, formatClock, formatDuration } from '../lib/time'
 import { timer, useTimer } from '../lib/timer'
 
 const LAST_TYPE = 'basil.lastType'
@@ -11,7 +15,18 @@ const LAST_TYPE = 'basil.lastType'
 export function Record() {
   const t = useTimer()
   const nav = useNavigate()
-  const { types } = useTypes()
+  const { types, byId } = useTypes()
+  const me = useMe()
+  const tz = me.timezone || 'UTC'
+  const stats = useQuery({ queryKey: ['stats', me.id], queryFn: () => fetchStatRows(me.id) })
+  const { todaySeconds, streaks } = useMemo(() => {
+    const rows = stats.data ?? []
+    const today = dayKey(new Date(), tz)
+    return {
+      todaySeconds: rows.filter((r) => dayKey(r.started_at, tz) === today).reduce((a, r) => a + r.duration_seconds, 0),
+      streaks: computeStreaks(new Set(rows.map((r) => dayKey(r.started_at, tz))), tz),
+    }
+  }, [stats.data, tz])
   const [typeId, setTypeId] = useState(() => localStorage.getItem(LAST_TYPE) ?? 'music')
   const [, tick] = useState(0)
 
@@ -29,82 +44,97 @@ export function Record() {
   }
 
   const running = !!t?.runningSince
-  const side = 'flex h-14 w-14 flex-col items-center justify-center rounded-full bg-surface text-stone-600 shadow-card transition active:scale-95'
+  const elapsed = timer.elapsed(t)
+  const status = !t ? 'Ready' : running ? 'Recording' : 'Paused'
+  const small = 'flex flex-col items-center gap-1.5 text-[10px] font-medium text-white/75'
+  const smallBtn = 'flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white transition active:scale-95'
 
   return (
-    <div className="flex min-h-[calc(100dvh-12.5rem)] flex-col px-4 pt-2">
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
+    <div className="space-y-3 px-3 pt-1 pb-4">
+      <div className="flex items-center px-1">
+        <h1 className="flex-1 font-sans text-[26px] font-semibold tracking-[-0.035em]">Record</h1>
+        <Link to="/new" state={{ typeId: activeType }} className="chip-off h-8 text-[13px]">
+          <PenLine className="h-3.5 w-3.5" /> Log manually
+        </Link>
+      </div>
+
+      <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-4">
         {types.map((ty) => (
           <button key={ty.id} onClick={() => pickType(ty.id)} className={activeType === ty.id ? 'chip-on' : 'chip-off'}>
-            <span className="text-base">{ty.emoji}</span>
+            <TypeMark typeId={ty.id} />
             {ty.name}
           </button>
         ))}
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center py-10">
-        <p className={clsx('eyebrow mb-3 flex items-center gap-2', running && 'text-basil-700')}>
-          {running && <span className="h-2 w-2 animate-pulse rounded-full bg-basil-500" />}
-          {!t ? 'Ready when you are' : running ? 'Recording' : 'Paused'}
+      <HeroTile square className="flex min-h-[340px] flex-col items-center justify-center px-6 py-8 text-center">
+        <p className="flex items-center gap-2 font-mono text-[10px] font-medium tracking-[0.06em] text-white/75 uppercase">
+          {running && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />}
+          {status} · {byId.get(activeType)?.name ?? ''}
         </p>
-        <div className={clsx('display text-[84px] leading-none transition-colors', running ? 'text-ink' : 'text-stone-300')}>
-          {formatClock(timer.elapsed(t))}
+        <div className={clsx('display mt-2 text-[88px] leading-none tracking-[-0.05em] transition-opacity', t && !running && 'opacity-60')}>
+          {formatClock(elapsed)}
+        </div>
+
+        <div className="mt-9 flex items-center gap-7">
+          {!t ? (
+            <button
+              onClick={() => timer.start(activeType)}
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-basil-600 shadow-float transition active:scale-95"
+              aria-label="Start"
+            >
+              <Play className="ml-1 h-8 w-8 fill-current" />
+            </button>
+          ) : (
+            <>
+              <span className={small}>
+                <button onClick={() => confirm('Discard this session?') && timer.clear()} className={smallBtn} aria-label="Discard">
+                  <Trash2 className="h-5 w-5" />
+                </button>
+                Discard
+              </span>
+              <button
+                onClick={() => (running ? timer.pause() : timer.resume())}
+                className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-basil-600 shadow-float transition active:scale-95"
+                aria-label={running ? 'Pause' : 'Resume'}
+              >
+                {running ? <Pause className="h-8 w-8 fill-current" /> : <Play className="ml-1 h-8 w-8 fill-current" />}
+              </button>
+              <span className={small}>
+                <button
+                  onClick={() => {
+                    timer.pause()
+                    nav('/new', { state: { fromTimer: true } })
+                  }}
+                  className={smallBtn}
+                  aria-label="Finish"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                </button>
+                Finish
+              </span>
+            </>
+          )}
+        </div>
+      </HeroTile>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="card p-4">
+          <div className="eyebrow">Today</div>
+          <div className="display mt-1 text-[28px] leading-tight">{formatDuration(todaySeconds + Math.floor(elapsed / 1000))}</div>
+        </div>
+        <div className="card p-4">
+          <div className="eyebrow flex items-center gap-1">
+            Day streak <Flame className={clsx('h-3 w-3', streaks.daily ? 'text-ember-500' : 'text-stone-300', streaks.activeToday && 'fill-ember-400')} />
+          </div>
+          <div className="display mt-1 text-[28px] leading-tight">
+            {streaks.daily} {streaks.daily === 1 ? 'day' : 'days'}
+          </div>
+          <div className="text-[11px] text-stone-500">
+            {streaks.activeToday ? 'Kept today' : streaks.daily ? 'Record today to keep it' : 'Start one today'}
+          </div>
         </div>
       </div>
-
-      <div className="flex items-center justify-center gap-8 pb-8">
-        {!t && (
-          <button
-            onClick={() => timer.start(activeType)}
-            className="display flex h-28 w-28 items-center justify-center rounded-full bg-basil-500 text-2xl text-white shadow-glow transition active:scale-95"
-          >
-            Start
-          </button>
-        )}
-        {t && (
-          <>
-            <button onClick={() => confirm('Discard this session?') && timer.clear()} className={side} aria-label="Discard">
-              <Trash2 className="h-5 w-5" />
-            </button>
-            {running ? (
-              <button
-                onClick={() => timer.pause()}
-                className="flex h-28 w-28 items-center justify-center rounded-full bg-ink text-paper shadow-float transition active:scale-95"
-                aria-label="Pause"
-              >
-                <Pause className="h-10 w-10 fill-current" />
-              </button>
-            ) : (
-              <button
-                onClick={() => timer.resume()}
-                className="flex h-28 w-28 items-center justify-center rounded-full bg-basil-500 text-white shadow-glow transition active:scale-95"
-                aria-label="Resume"
-              >
-                <Play className="ml-1 h-10 w-10 fill-current" />
-              </button>
-            )}
-            <button
-              onClick={() => {
-                timer.pause()
-                nav('/new', { state: { fromTimer: true } })
-              }}
-              className={clsx(side, 'gap-0.5 text-[10px] font-semibold text-ink')}
-              aria-label="Finish"
-            >
-              <Square className="h-4 w-4 fill-current" />
-              Finish
-            </button>
-          </>
-        )}
-      </div>
-      {!t && (
-        <p className="pb-6 text-center text-sm text-stone-500">
-          Forgot to hit start?{' '}
-          <Link to="/new" state={{ typeId: activeType }} className="font-semibold text-ink underline decoration-basil-400 decoration-2 underline-offset-4">
-            Log it manually
-          </Link>
-        </p>
-      )}
     </div>
   )
 }

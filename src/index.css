@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 
 /*
- * Basil brand tokens. Feel: warm paper, sharp ink, living green.
+ * Basil brand tokens ("Bento"). Feel: warm paper, white tiles, one green hero, sharp ink.
  * See BRAND.md for how to use them. Prefer these tokens over raw Tailwind colors.
  */
 @theme {
@@ -21,9 +22,9 @@
   --color-stone-950: #13110d;
 
   /* Semantic neutrals */
-  --color-paper: #f6f2ea; /* app background */
-  --color-surface: #fffdf9; /* cards, sheets, inputs */
-  --color-ink: #17140f; /* primary text, primary buttons */
+  --color-paper: #f4f2ee; /* app background */
+  --color-surface: #ffffff; /* tiles, cards, inputs */
+  --color-ink: #121110; /* primary text, primary buttons */
   --color-line: rgb(23 20 15 / 0.08); /* hairlines */
 
   /* Brand green: things that are alive and yours (recording, your data, success). 600 is the logo color. */
@@ -39,25 +40,31 @@
   --color-basil-900: #0f4a23;
   --color-basil-950: #072a13;
 
-  /* Ember: the one warm accent. Streaks and fire only. */
+  /* Ember: warm accent. Streaks, and the drawing/craft type marks. */
   --color-ember-50: #fff3ec;
   --color-ember-100: #ffe1cf;
   --color-ember-400: #ff8a4c;
   --color-ember-500: #f56a24;
   --color-ember-600: #d9520f;
 
+  /* Type-mark colors (Bauhaus primaries, tuned warm). Only used for activity-type shapes. */
+  --color-ochre: #d9a514;
+  --color-cobalt: #3b6fd8;
+
   /* Type */
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
-  /* Radii: tiles 14, cards 22, controls are pills */
-  --radius-tile: 14px;
-  --radius-card: 22px;
+  /* Radii: inner tiles/media 16, bento tiles 24, hero 28, controls are pills */
+  --radius-tile: 16px;
+  --radius-card: 24px;
+  --radius-hero: 28px;
 
   /* Elevation: warm-tinted, soft. card = resting, float = dock/sheets/pills */
-  --shadow-card: 0 0 0 1px rgb(23 20 15 / 0.05), 0 1px 2px rgb(60 40 20 / 0.04), 0 6px 20px -8px rgb(60 40 20 / 0.1);
-  --shadow-float: 0 0 0 1px rgb(23 20 15 / 0.06), 0 12px 32px -8px rgb(40 25 10 / 0.28);
-  --shadow-glow: 0 10px 30px -6px rgb(23 145 59 / 0.55);
+  --shadow-card: 0 1px 2px rgb(60 40 20 / 0.04);
+  --shadow-float: 0 0 0 1px rgb(18 17 16 / 0.04), 0 10px 30px -6px rgb(40 25 10 / 0.18);
+  --shadow-glow: 0 8px 22px -4px rgb(23 145 59 / 0.5);
 }
 
 html,
@@ -67,10 +74,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Headings are Geist, tight. Bricolage (display) is reserved for numbers and the wordmark. */
 h1,
 h2,
 h3 {
-  @apply font-display tracking-tight;
+  @apply font-sans tracking-[-0.025em];
 }
 
 ::selection {
@@ -82,8 +90,9 @@ h3 {
   @apply font-display font-semibold tracking-[-0.03em];
   font-variant-numeric: tabular-nums;
 }
+/* Micro-label: small mono caps over a number (TIME, DECEMBER, LAST 20 WEEKS). */
 @utility eyebrow {
-  @apply text-[11px] font-semibold tracking-[0.12em] text-stone-500 uppercase;
+  @apply font-mono text-[10px] font-medium tracking-[0.06em] text-stone-500 uppercase;
 }
 
 /* --- Buttons: pills, 44px tall, press down slightly ---------------------------------------- */
@@ -125,18 +134,24 @@ h3 {
   @apply chip bg-ink text-paper;
 }
 @utility chip-off {
-  @apply chip bg-surface text-stone-700 shadow-[inset_0_0_0_1px_var(--color-line)];
+  @apply chip bg-surface text-stone-700 shadow-card;
 }
 @utility tag {
-  @apply inline-flex items-center rounded-full bg-basil-50 px-2.5 py-0.5 text-xs font-medium text-basil-800;
+  @apply inline-flex items-center rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-stone-700;
 }
 
 /* --- Surfaces ------------------------------------------------------------------------------ */
+/* Bento tile: white on paper, no border. The building block of every screen. */
 @utility card {
   @apply rounded-card bg-surface shadow-card;
 }
+/* Inner tile inside a card (bests, stats). */
 @utility tile {
-  @apply rounded-tile bg-stone-100;
+  @apply rounded-tile bg-paper;
+}
+/* The one loud tile per screen: brand green, white text, faint Bauhaus shapes behind (see HeroTile). */
+@utility hero {
+  @apply relative isolate overflow-hidden rounded-hero bg-basil-600 text-white;
 }
 
 @utility no-scrollbar {

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Music, Pause, Play } from 'lucide-react'
+import { AudioLines, Pause, Play } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { audioPlayer, useAudioPlayer } from '../lib/audio'
 import { cachedSignedUrl, signedUrl } from '../lib/media'
 import type { Media } from '../lib/types'
@@ -31,36 +32,97 @@ export function AudioButton({ media, size = 'md' }: { media: Media; size?: 'sm' 
         e.stopPropagation()
         if (url) audioPlayer.toggle(media.id, url)
       }}
-      className={clsx(dim, 'flex items-center justify-center rounded-full bg-white text-basil-700 shadow-md transition active:scale-95')}
+      className={clsx(dim, 'flex shrink-0 items-center justify-center rounded-full bg-basil-600 text-white transition active:scale-95')}
       aria-label={isPlaying ? 'Pause' : 'Play'}
     >
-      {isPlaying ? <Pause className="h-1/2 w-1/2 fill-current" /> : <Play className="ml-0.5 h-1/2 w-1/2 fill-current" />}
+      {isPlaying ? <Pause className="h-[42%] w-[42%] fill-current" /> : <Play className="ml-0.5 h-[42%] w-[42%] fill-current" />}
     </button>
   )
 }
 
-/** Square-ish preview tile for feed cards and the gallery. */
+/** Deterministic fake waveform so a clip always draws the same shape. */
+function waveform(seed: string, n: number) {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
+  return Array.from({ length: n }, () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0
+    return 25 + (h % 76)
+  })
+}
+
+const fmtSecs = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+function useAudioDuration(url: string | null) {
+  const [d, setD] = useState<number | null>(null)
+  useEffect(() => {
+    if (!url) return
+    const a = new Audio()
+    a.preload = 'metadata'
+    const on = () => setD(Number.isFinite(a.duration) ? a.duration : null)
+    a.addEventListener('loadedmetadata', on)
+    a.src = url
+    return () => {
+      a.removeEventListener('loadedmetadata', on)
+      a.src = ''
+    }
+  }, [url])
+  return d
+}
+
+/** Inline player: play button, tappable waveform, time. Used for audio posts. */
+export function AudioPlayer({ media, className }: { media: Media; className?: string }) {
+  const url = useMediaUrl(media.path)
+  const { current, progress } = useAudioPlayer()
+  const duration = useAudioDuration(url)
+  const bars = useMemo(() => waveform(media.id, 40), [media.id])
+  const p = current === media.id ? progress : 0
+  return (
+    <div className={clsx('flex items-center gap-3 rounded-tile bg-basil-50 p-2.5 pr-3.5', className)} onClick={(e) => e.stopPropagation()}>
+      <AudioButton media={media} size="sm" />
+      <button
+        type="button"
+        aria-label="Seek"
+        disabled={!url}
+        className="flex h-8 flex-1 items-center gap-[2px]"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          if (url) audioPlayer.seek(media.id, url, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)))
+        }}
+      >
+        {bars.map((h, i) => (
+          <span
+            key={i}
+            className={clsx('flex-1 rounded-full transition-colors', i / bars.length < p ? 'bg-basil-600' : 'bg-basil-200')}
+            style={{ height: `${h}%` }}
+          />
+        ))}
+      </button>
+      <span className="w-9 text-right font-mono text-[11px] text-basil-800 tabular-nums">
+        {duration ? fmtSecs(p > 0 ? p * duration : duration) : ''}
+      </span>
+    </div>
+  )
+}
+
+/** Square-ish preview tile for the media strip and the gallery. */
 export function MediaTile({ media, className }: { media: Media; className?: string }) {
   const url = useMediaUrl(media.kind === 'audio' ? undefined : media.path)
   if (media.kind === 'audio') {
     return (
-      <div className={clsx('relative flex items-center justify-center bg-gradient-to-br from-basil-500 to-basil-800', className)}>
-        <Music className="absolute top-2 left-2 h-4 w-4 text-white/70" />
-        <Bars />
-        <div className="absolute">
-          <AudioButton media={media} />
-        </div>
+      <div className={clsx('flex flex-col items-center justify-center gap-2 bg-basil-50 text-basil-700', className)}>
+        <AudioButton media={media} size="sm" />
+        <AudioLines className="h-4 w-4" />
       </div>
     )
   }
   if (!url) return <div className={clsx('animate-pulse bg-stone-200', className)} />
   if (media.kind === 'video') {
     return (
-      <div className={clsx('relative bg-black', className)}>
+      <div className={clsx('relative bg-ink', className)}>
         <video src={`${url}#t=0.1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/40">
-            <Play className="ml-0.5 h-6 w-6 fill-white text-white" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-ink shadow-float">
+            <Play className="ml-0.5 h-4 w-4 fill-current" />
           </div>
         </div>
       </div>
@@ -72,24 +134,13 @@ export function MediaTile({ media, className }: { media: Media; className?: stri
 /** Full-size media for the activity page. */
 export function MediaFull({ media }: { media: Media }) {
   const url = useMediaUrl(media.path)
+  if (media.kind === 'audio')
+    return (
+      <div className="flex aspect-[4/3] w-full items-center bg-basil-50 p-5">
+        <AudioPlayer media={media} className="w-full bg-surface" />
+      </div>
+    )
   if (!url) return <div className="aspect-square w-full animate-pulse bg-stone-200" />
   if (media.kind === 'image') return <img src={url} alt="" className="max-h-[75vh] w-full object-contain" />
-  if (media.kind === 'video') return <video src={url} controls playsInline className="max-h-[75vh] w-full bg-black" />
-  return (
-    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-4 bg-gradient-to-br from-basil-500 to-basil-800 p-6">
-      <Music className="h-10 w-10 text-white/80" />
-      <audio src={url} controls className="w-full" />
-    </div>
-  )
-}
-
-function Bars() {
-  const heights = [30, 55, 40, 75, 50, 90, 60, 35, 70, 45, 80, 40, 55, 30]
-  return (
-    <div className="flex h-1/2 w-3/4 items-center justify-center gap-[3px] opacity-30">
-      {heights.map((h, i) => (
-        <span key={i} className="w-1 rounded-full bg-white" style={{ height: `${h}%` }} />
-      ))}
-    </div>
-  )
+  return <video src={url} controls playsInline className="max-h-[75vh] w-full bg-black" />
 }

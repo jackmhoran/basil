@@ -1,5 +1,6 @@
+import { TypeLabel } from '../components/brand'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calendar, Clock, Lock, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react'
+import { Calendar, Clock, Lock, MoreHorizontal, Pencil, SearchX, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MediaFull } from '../components/Media'
@@ -7,7 +8,6 @@ import { SnapButton } from '../components/Snap'
 import { Avatar, displayName, Empty, ErrorNote, PageSpinner } from '../components/ui'
 import { addComment, deleteActivity, deleteComment, fetchActivity, fetchComments, fetchSnappers } from '../lib/api'
 import { useMe } from '../lib/auth'
-import { useTypes } from '../lib/queries'
 import { formatDateTime, formatDuration, timeAgo } from '../lib/time'
 import type { Activity } from '../lib/types'
 
@@ -16,7 +16,7 @@ export function ActivityDetail() {
   const q = useQuery({ queryKey: ['activity', id], queryFn: () => fetchActivity(id!) })
   if (q.isPending) return <PageSpinner />
   if (q.error) return <ErrorNote error={q.error} />
-  if (!q.data) return <Empty icon="🤷" title="Activity not found">It may be private or deleted.</Empty>
+  if (!q.data) return <Empty icon={<SearchX className="h-7 w-7" />} title="Activity not found">It may be private or deleted.</Empty>
   return <Detail a={q.data} />
 }
 
@@ -24,8 +24,6 @@ function Detail({ a }: { a: Activity }) {
   const me = useMe()
   const nav = useNavigate()
   const qc = useQueryClient()
-  const { byId } = useTypes()
-  const type = byId.get(a.type_id)
   const mine = a.user_id === me.id
   const [menu, setMenu] = useState(false)
   const [slide, setSlide] = useState(0)
@@ -75,7 +73,7 @@ function Detail({ a }: { a: Activity }) {
       <div className="px-4 pt-4">
         <h1 className="text-[30px] leading-[1.1] font-semibold">{a.title || 'Untitled session'}</h1>
         <div className="card mt-4 grid grid-cols-3 divide-x divide-stone-200/70 py-3">
-          <Stat label="Type" value={`${type?.emoji ?? ''} ${type?.name ?? ''}`} />
+          <Stat label="Type" value={<TypeLabel typeId={a.type_id} />} />
           <Stat label="Time" value={formatDuration(a.duration_seconds)} icon={<Clock className="h-3.5 w-3.5" />} />
           <Stat
             label="Visibility"
@@ -106,7 +104,7 @@ function Detail({ a }: { a: Activity }) {
         <div className="mt-4">
           <div
             ref={strip}
-            className="no-scrollbar mx-3 flex snap-x snap-mandatory overflow-x-auto rounded-card bg-ink"
+            className="no-scrollbar mx-3 flex snap-x snap-mandatory overflow-x-auto rounded-card bg-stone-200"
             onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
           >
             {a.media.map((m) => (
@@ -137,7 +135,7 @@ function Detail({ a }: { a: Activity }) {
   )
 }
 
-function Stat({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+function Stat({ label, value, icon }: { label: string; value: React.ReactNode; icon?: React.ReactNode }) {
   return (
     <div className="min-w-0 px-3">
       <div className="eyebrow">{label}</div>

@@ -56,11 +56,11 @@ export function SnapButton({ activity, showCount = true }: { activity: Activity;
     <button
       type="button"
       onClick={toggle}
-      className={clsx('flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition', on ? 'bg-basil-50 text-basil-700' : 'text-stone-500 hover:bg-stone-900/5')}
+      className={clsx('flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition active:scale-95', on ? 'bg-basil-100 text-basil-800' : 'bg-paper text-stone-700')}
       aria-pressed={on}
       aria-label="Snap"
     >
-      <SnapIcon filled={on} className={clsx('h-5 w-5 transition-transform', pop && 'scale-125')} />
+      <SnapIcon filled={on} className={clsx('h-4 w-4 transition-transform', pop && 'scale-125')} />
       {showCount && <span className="tabular-nums">{count > 0 ? count : 'Snap'}</span>}
     </button>
   )
