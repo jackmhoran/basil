@@ -4,6 +4,7 @@ import { formatDuration, timeAgo } from '../lib/time'
 import type { Activity } from '../lib/types'
 import { TypeLabel } from './brand'
 import { AudioPlayer, MediaTile } from './Media'
+import { ShareButton } from './Share'
 import { SnapButton } from './Snap'
 import { Avatar, displayName } from './ui'
 
@@ -101,6 +102,14 @@ export function ActivityCard({ activity: a }: { activity: Activity }) {
         >
           <MessageCircle className="h-4 w-4" /> {commentCount > 0 ? commentCount : 'Comment'}
         </Link>
+        {a.visibility !== 'private' && (
+          <ShareButton
+            path={`/a/${a.id}`}
+            title={a.title || 'Untitled session'}
+            text={`${displayName(a.profile)}'s session on Basil`}
+            className="ml-auto flex h-9 w-9 items-center justify-center rounded-full bg-paper text-stone-700 transition active:scale-95"
+          />
+        )}
       </footer>
     </article>
   )

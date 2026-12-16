@@ -3,7 +3,7 @@ import type { Activity, ActivityType, AppNotification, Comment, Profile, Profile
 
 export const PAGE_SIZE = 15
 
-const PROFILE_LITE = 'id,username,display_name,avatar_path'
+const PROFILE_LITE = 'id,username,display_name,avatar_path,is_private'
 const ACTIVITY_FIELDS = `id,user_id,type_id,title,description,started_at,duration_seconds,visibility,created_at,
 profile:profiles!activities_user_id_fkey(${PROFILE_LITE}),
 activity_tags(tag:tags(id,type_id,name)),
@@ -62,19 +62,40 @@ export async function usernameAvailable(name: string): Promise<boolean> {
   return check(await supabase.rpc('username_available', { name })) as boolean
 }
 
-export async function updateProfile(id: string, patch: Partial<Pick<Profile, 'display_name' | 'bio' | 'avatar_path' | 'timezone' | 'username'>>) {
+export async function updateProfile(id: string, patch: Partial<Pick<Profile, 'display_name' | 'bio' | 'avatar_path' | 'timezone' | 'username' | 'is_private'>>) {
   check(await supabase.from('profiles').update(patch).eq('id', id))
 }
 
 export async function fetchFollowingIds(userId: string): Promise<string[]> {
-  const rows = check(await supabase.from('follows').select('following_id').eq('follower_id', userId))
+  const rows = check(await supabase.from('follows').select('following_id').eq('follower_id', userId).eq('status', 'accepted'))
   return (rows as { following_id: string }[]).map((r) => r.following_id)
+}
+
+/** Everyone I follow or have asked to follow: id → status. */
+export async function fetchMyFollows(userId: string): Promise<Record<string, 'pending' | 'accepted'>> {
+  const rows = check(await supabase.from('follows').select('following_id,status').eq('follower_id', userId)) as { following_id: string; status: 'pending' | 'accepted' }[]
+  return Object.fromEntries(rows.map((r) => [r.following_id, r.status]))
+}
+
+export async function acceptFollower(me: string, follower: string) {
+  check(await supabase.from('follows').update({ status: 'accepted' }).eq('follower_id', follower).eq('following_id', me))
+}
+
+/** Decline a request or remove a follower. */
+export async function removeFollower(me: string, follower: string) {
+  check(await supabase.from('follows').delete().eq('follower_id', follower).eq('following_id', me))
+}
+
+/** The owner of a session the current user may not be allowed to see. */
+export async function fetchActivityOwner(id: string): Promise<ProfileLite | null> {
+  const rows = check(await supabase.rpc('activity_owner', { aid: id })) as ProfileLite[]
+  return rows[0] ?? null
 }
 
 export async function fetchFollowCounts(userId: string) {
   const [followers, following] = await Promise.all([
-    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
-    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
+    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId).eq('status', 'accepted'),
+    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId).eq('status', 'accepted'),
   ])
   return { followers: followers.count ?? 0, following: following.count ?? 0 }
 }

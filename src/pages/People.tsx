@@ -1,14 +1,14 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FollowButton } from '../components/FollowButton'
 import { Avatar, displayName, ErrorNote, PageSpinner } from '../components/ui'
-import { fetchFollowingIds, searchProfiles, setFollow } from '../lib/api'
+import { searchProfiles } from '../lib/api'
 import { useMe } from '../lib/auth'
 
 export function People() {
   const me = useMe()
-  const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
   useEffect(() => {
@@ -17,14 +17,6 @@ export function People() {
   }, [q])
 
   const people = useQuery({ queryKey: ['people', debounced], queryFn: () => searchProfiles(debounced) })
-  const following = useQuery({ queryKey: ['following', me.id], queryFn: () => fetchFollowingIds(me.id) })
-
-  async function toggle(id: string, on: boolean) {
-    await setFollow(me.id, id, on)
-    await qc.invalidateQueries({ queryKey: ['following', me.id] })
-    void qc.invalidateQueries({ queryKey: ['followCounts'] })
-    void qc.invalidateQueries({ queryKey: ['activities', 'feed'] })
-  }
 
   return (
     <div className="p-4">
@@ -38,7 +30,6 @@ export function People() {
         {people.data
           ?.filter((p) => p.id !== me.id)
           .map((p) => {
-            const on = following.data?.includes(p.id) ?? false
             return (
               <li key={p.id} className="flex items-center gap-3 px-4 py-3">
                 <Avatar profile={p} link />
@@ -46,9 +37,7 @@ export function People() {
                   <div className="truncate font-semibold">{displayName(p)}</div>
                   <div className="truncate text-sm text-stone-500">@{p.username}</div>
                 </Link>
-                <button className={on ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={() => toggle(p.id, !on)}>
-                  {on ? 'Following' : 'Follow'}
-                </button>
+                <FollowButton profile={p} />
               </li>
             )
           })}

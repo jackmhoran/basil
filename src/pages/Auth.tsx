@@ -1,8 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Layout'
 import { ErrorNote, Spinner } from '../components/ui'
 import { usernameAvailable } from '../lib/api'
+import { peekNext } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { localTimezone } from '../lib/time'
 
@@ -21,6 +23,55 @@ function Shell({ children, title }: { children: React.ReactNode; title: string }
   )
 }
 
+/** Is Google sign-in switched on in Supabase? (Public auth settings endpoint.) */
+function useGoogleEnabled() {
+  return useQuery({
+    queryKey: ['authSettings'],
+    queryFn: async () => {
+      const url = import.meta.env.VITE_SUPABASE_URL as string
+      const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
+      const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+      if (!res.ok) return false
+      const json = (await res.json()) as { external?: { google?: boolean } }
+      return !!json.external?.google
+    },
+    staleTime: Infinity,
+  }).data
+}
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z" />
+      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+    </svg>
+  )
+}
+
+function GoogleButton() {
+  const enabled = useGoogleEnabled()
+  const [error, setError] = useState<unknown>(null)
+  if (!enabled) return null
+  async function go() {
+    setError(null)
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/login` } })
+    if (error) setError(error)
+  }
+  return (
+    <div className="mb-5">
+      <button type="button" onClick={go} className="btn-secondary w-full">
+        <GoogleIcon /> Continue with Google
+      </button>
+      <ErrorNote error={error} />
+      <div className="mt-5 flex items-center gap-3 font-mono text-[10px] tracking-[0.06em] text-stone-400 uppercase">
+        <span className="h-px flex-1 bg-stone-200" /> or <span className="h-px flex-1 bg-stone-200" />
+      </div>
+    </div>
+  )
+}
+
 export function Login() {
   const nav = useNavigate()
   const [email, setEmail] = useState('')
@@ -35,11 +86,12 @@ export function Login() {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (error) setError(error)
-    else nav('/')
+    else nav(peekNext(), { replace: true })
   }
 
   return (
     <Shell title="Log in">
+      <GoogleButton />
       <form onSubmit={submit} className="space-y-3">
         <input className="input" type="email" placeholder="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <input
@@ -88,7 +140,7 @@ export function Signup() {
         options: { data: { username, display_name: form.display_name.trim(), timezone: localTimezone() } },
       })
       if (error) throw error
-      if (data.session) nav('/')
+      if (data.session) nav(peekNext(), { replace: true })
       else setCheckEmail(true)
     } catch (err) {
       setError(err)
@@ -109,6 +161,7 @@ export function Signup() {
 
   return (
     <Shell title="Create your account">
+      <GoogleButton />
       <form onSubmit={submit} className="space-y-3">
         <input className="input" placeholder="Name" value={form.display_name} onChange={set('display_name')} maxLength={50} required />
         <div className="relative">

@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Flame, FolderOpen, Images, SearchX, Settings, Sprout } from 'lucide-react'
+import { Flame, FolderOpen, Images, Lock, SearchX, Settings, Sprout } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ActivityCard } from '../components/ActivityCard'
@@ -9,8 +9,11 @@ import { Gallery } from '../components/Gallery'
 import { Heatmap } from '../components/Heatmap'
 import { BestTiles, PeriodHero, RhythmCard, TopTagsCard, TypeBreakdownCard } from '../components/ProgressStats'
 import { WeeklyChart } from '../components/WeeklyChart'
+import { FollowButton } from '../components/FollowButton'
+import { useFollowStatus } from '../lib/follows'
+import { ShareButton } from '../components/Share'
 import { Avatar, Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
-import { fetchFollowCounts, fetchFollowingIds, fetchProfileByUsername, fetchStatRows, setFollow } from '../lib/api'
+import { fetchFollowCounts, fetchProfileByUsername, fetchStatRows } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { useActivityList } from '../lib/queries'
 import { addDays, computeStreaks, dayKey, weekKey } from '../lib/time'
@@ -28,6 +31,34 @@ export function Profile() {
 }
 
 function ProfileView({ profile }: { profile: P }) {
+  const me = useMe()
+  const status = useFollowStatus(profile.id)
+  if (profile.id !== me.id && profile.is_private && status !== 'accepted') {
+    if (status === undefined) return <PageSpinner />
+    return (
+      <div>
+        <Header profile={profile} isMe={false} locked />
+        <div className="px-3 pt-3">
+          <div className="card flex flex-col items-center px-6 py-10 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-paper text-stone-600">
+              <Lock className="h-6 w-6" />
+            </div>
+            <p className="text-lg font-semibold">This account is private</p>
+            <p className="mt-1 max-w-64 text-sm text-stone-500">
+              {status === 'pending'
+                ? `Request sent. You’ll see ${profile.display_name || '@' + profile.username}’s sessions once they accept.`
+                : `Follow @${profile.username} to see their sessions and progress.`}
+            </p>
+            <FollowButton profile={profile} className="mt-5 min-w-32" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+  return <ProfileContent profile={profile} />
+}
+
+function ProfileContent({ profile }: { profile: P }) {
   const me = useMe()
   const [params, setParams] = useSearchParams()
   const view = (params.get('view') as View) || 'progress'
@@ -59,16 +90,25 @@ function ProfileView({ profile }: { profile: P }) {
     <div>
       <Header profile={profile} isMe={profile.id === me.id} />
 
-      <div className="sticky top-14 z-10 flex gap-1.5 bg-paper/85 px-4 py-2.5 backdrop-blur-xl backdrop-saturate-150">
+      <div role="tablist" className="sticky top-14 z-10 mt-2 flex border-b border-stone-200 bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150">
         {(['progress', 'activities', 'gallery'] as const).map((v) => (
-          <button key={v} onClick={() => setView(v)} className={clsx(view === v ? 'chip-on' : 'chip-off', 'h-8 capitalize')}>
+          <button
+            key={v}
+            role="tab"
+            aria-selected={view === v}
+            onClick={() => setView(v)}
+            className={clsx(
+              '-mb-px flex-1 border-b-2 py-3 text-[15px] font-semibold capitalize transition-colors',
+              view === v ? 'border-ink text-ink' : 'border-transparent text-stone-400 hover:text-stone-600',
+            )}
+          >
             {v}
           </button>
         ))}
       </div>
 
       {view === 'progress' && (
-        <div className="space-y-3 px-3 pt-1 pb-4">
+        <div className="space-y-3 px-3 pt-3 pb-4">
           <div className="px-1">
             <FilterBar value={{ ...filters, q: '' }} onChange={setFilters} typeIds={usedTypes} />
           </div>
@@ -85,51 +125,35 @@ function ProfileView({ profile }: { profile: P }) {
   )
 }
 
-function Header({ profile, isMe }: { profile: P; isMe: boolean }) {
-  const me = useMe()
-  const qc = useQueryClient()
+function Header({ profile, isMe, locked = false }: { profile: P; isMe: boolean; locked?: boolean }) {
   const counts = useQuery({ queryKey: ['followCounts', profile.id], queryFn: () => fetchFollowCounts(profile.id) })
-  const following = useQuery({ queryKey: ['following', me.id], queryFn: () => fetchFollowingIds(me.id) })
-  const isFollowing = following.data?.includes(profile.id) ?? false
-  const [busy, setBusy] = useState(false)
-
-  async function toggleFollow() {
-    setBusy(true)
-    try {
-      await setFollow(me.id, profile.id, !isFollowing)
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['following', me.id] }),
-        qc.invalidateQueries({ queryKey: ['followCounts'] }),
-        qc.invalidateQueries({ queryKey: ['activities', 'feed'] }),
-      ])
-    } finally {
-      setBusy(false)
-    }
-  }
+  const name = profile.display_name || profile.username
 
   return (
     <div className="px-4 pt-2 pb-1">
       <div className="flex items-center gap-3">
         <Avatar profile={profile} size={48} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-sans text-xl leading-tight font-semibold tracking-[-0.025em]">{profile.display_name || profile.username}</h1>
+          <h1 className="flex items-center gap-1.5 font-sans text-xl leading-tight font-semibold tracking-[-0.025em]">
+            <span className="truncate">{name}</span>
+            {profile.is_private && <Lock className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-label="Private account" />}
+          </h1>
           <p className="truncate font-mono text-[11px] text-stone-500">@{profile.username}</p>
           <p className="text-xs text-stone-500">
             <b className="font-semibold text-ink tabular-nums">{counts.data?.followers ?? '–'}</b> followers ·{' '}
             <b className="font-semibold text-ink tabular-nums">{counts.data?.following ?? '–'}</b> following
           </p>
         </div>
+        <ShareButton path={`/u/${profile.username}`} title={`${name} on Basil`} text={`Follow ${name} on Basil`} className="icon-btn bg-surface shadow-card" />
         {isMe ? (
           <Link to="/settings" className="icon-btn bg-surface shadow-card" aria-label="Edit profile">
             <Settings className="h-[18px] w-[18px]" />
           </Link>
         ) : (
-          <button onClick={toggleFollow} disabled={busy || following.isPending} className={clsx(isFollowing ? 'btn-secondary' : 'btn-primary', 'btn-sm')}>
-            {isFollowing ? 'Following' : 'Follow'}
-          </button>
+          !locked && <FollowButton profile={profile} />
         )}
       </div>
-      {profile.bio && <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-stone-600">{profile.bio}</p>}
+      {profile.bio && !locked && <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-stone-600">{profile.bio}</p>}
     </div>
   )
 }

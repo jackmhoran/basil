@@ -1,7 +1,7 @@
 import { TypeMark } from '../components/brand'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Globe, ImagePlus, Lock, Music, Pause, Play, SearchX, X } from 'lucide-react'
+import { ImagePlus, Lock, Music, Pause, Play, SearchX, Users, X } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { MediaTile } from '../components/Media'
@@ -293,7 +293,7 @@ function ActivityForm({
         <div className="grid grid-cols-2 gap-2">
           {(
             [
-              ['public', Globe, 'Everyone', 'Feed + profile'],
+              ['public', Users, me.is_private ? 'Followers' : 'Everyone', me.is_private ? 'People you’ve accepted' : 'Feed + profile'],
               ['private', Lock, 'Only you', 'Still counts for streaks'],
             ] as const
           ).map(([v, Icon, label, sub]) => (

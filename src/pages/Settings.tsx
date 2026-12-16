@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, LogOut } from 'lucide-react'
+import clsx from 'clsx'
+import { Camera, Lock, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, ErrorNote, Spinner } from '../components/ui'
-import { deleteAccount, updateProfile } from '../lib/api'
+import { deleteAccount, updateProfile, usernameAvailable } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { uploadAvatar } from '../lib/media'
 import { supabase } from '../lib/supabase'
@@ -16,6 +17,8 @@ export function Settings() {
   const nav = useNavigate()
   const [name, setName] = useState(me.display_name)
   const [bio, setBio] = useState(me.bio)
+  const [username, setUsername] = useState(me.username)
+  const [privBusy, setPrivBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -50,7 +53,12 @@ export function Settings() {
     setBusy(true)
     setError(null)
     try {
-      await updateProfile(me.id, { display_name: name.trim(), bio: bio.trim(), timezone: localTimezone() })
+      const u = username.trim().toLowerCase()
+      if (u !== me.username) {
+        if (!/^[a-z0-9_]{3,20}$/.test(u)) throw new Error('Username must be 3–20 characters: letters, numbers or _')
+        if (!(await usernameAvailable(u))) throw new Error('That username is taken')
+      }
+      await updateProfile(me.id, { display_name: name.trim(), bio: bio.trim(), timezone: localTimezone(), username: u })
       await refresh()
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
@@ -58,6 +66,21 @@ export function Settings() {
       setError(e)
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function setPrivate(on: boolean) {
+    if (!on && !confirm('Make your account public? Anyone on Basil can see your sessions, and pending follow requests are accepted.')) return
+    setPrivBusy(true)
+    setError(null)
+    try {
+      await updateProfile(me.id, { is_private: on })
+      await refresh()
+      void qc.invalidateQueries({ queryKey: ['notifications'] })
+    } catch (e) {
+      setError(e)
+    } finally {
+      setPrivBusy(false)
     }
   }
 
@@ -98,8 +121,19 @@ export function Settings() {
           <input id="name" className="input" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
-          <label className="label">Username</label>
-          <input className="input bg-stone-100 text-stone-500 shadow-none" value={`@${me.username}`} disabled />
+          <label className="label" htmlFor="username">Username</label>
+          <div className="relative">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-400">@</span>
+            <input
+              id="username"
+              className="input pl-7"
+              value={username}
+              maxLength={20}
+              autoCapitalize="none"
+              autoCorrect="off"
+              onChange={(e) => setUsername(e.target.value)}
+            />
+          </div>
         </div>
         <div>
           <label className="label" htmlFor="bio">Bio</label>
@@ -111,6 +145,31 @@ export function Settings() {
           {saved ? 'Saved ✓' : 'Save'}
         </button>
       </form>
+
+      <div className="space-y-3">
+        <h2 className="text-xl font-semibold">Privacy</h2>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={me.is_private}
+          disabled={privBusy}
+          onClick={() => setPrivate(!me.is_private)}
+          className="card flex w-full items-center gap-3 p-4 text-left"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper text-stone-600">
+            <Lock className="h-[18px] w-[18px]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Private account</span>
+            <span className="block text-sm text-stone-500">
+              {me.is_private ? 'Only people you accept can see your sessions.' : 'Anyone on Basil can see your sessions.'}
+            </span>
+          </span>
+          <span className={clsx('relative h-7 w-12 shrink-0 rounded-full transition-colors', me.is_private ? 'bg-basil-600' : 'bg-stone-300')}>
+            <span className={clsx('absolute top-1 h-5 w-5 rounded-full bg-white shadow-card transition-all', me.is_private ? 'left-6' : 'left-1')} />
+          </span>
+        </button>
+      </div>
 
       <form onSubmit={changePassword} className="space-y-3">
         <h2 className="text-xl font-semibold">Account</h2>

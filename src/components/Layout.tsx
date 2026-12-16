@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { Bell, Home, Search, UserRound } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { Bell, Home, PenLine, Plus, Search, Timer, UserRound } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
 import { logoGeometry } from './logoGeometry'
@@ -48,7 +48,7 @@ function TimerPill() {
   return (
     <Link
       to="/record"
-      className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-sm items-center justify-between rounded-full bg-surface/90 py-1.5 pr-1.5 pl-4 shadow-float backdrop-blur-xl"
+      className="fixed inset-x-4 bottom-[calc(max(0.875rem,env(safe-area-inset-bottom))+5rem)] z-30 mx-auto flex max-w-sm items-center justify-between rounded-full bg-surface/90 py-1.5 pr-1.5 pl-4 shadow-float backdrop-blur-xl"
     >
       <span className="flex items-center gap-2 text-sm font-medium">
         <span className="relative flex h-2.5 w-2.5">
@@ -73,6 +73,99 @@ function DockLink({ to, end, label, children }: { to: string; end?: boolean; lab
     >
       {children}
     </NavLink>
+  )
+}
+
+function AddMenuItem({
+  to,
+  icon,
+  title,
+  description,
+  accent,
+  onSelect,
+}: {
+  to: string
+  icon: React.ReactNode
+  title: string
+  description: string
+  accent?: boolean
+  onSelect: () => void
+}) {
+  return (
+    <li>
+      <Link to={to} onClick={onSelect} className="flex items-center gap-3 rounded-tile p-2.5 transition hover:bg-stone-900/[0.04] active:bg-stone-900/[0.06]">
+        <span className={clsx('flex h-10 w-10 shrink-0 items-center justify-center rounded-tile', accent ? 'bg-basil-50 text-basil-700' : 'bg-paper text-ink')}>{icon}</span>
+        <span className="min-w-0">
+          <span className="block text-[15px] font-semibold">{title}</span>
+          <span className="block truncate text-[13px] text-stone-500">{description}</span>
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+/** The green plus at the end of the dock. Opens a small menu: start (or reopen) the timer, or log a past session by hand. */
+function AddButton() {
+  const t = useTimer()
+  const loc = useLocation()
+  const menuId = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  // Tie "open" to the current location so any navigation closes the menu without an effect.
+  const [openAt, setOpenAt] = useState<string | null>(null)
+  const open = openAt === loc.key
+  const close = () => setOpenAt(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpenAt(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpenAt(null)
+      buttonRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={rootRef} className="shrink-0">
+      {open && (
+        <div
+          id={menuId}
+          className="absolute right-0 bottom-full mb-2.5 w-72 origin-bottom-right rounded-card bg-surface p-1.5 shadow-float transition duration-150 ease-out starting:translate-y-1 starting:scale-95 starting:opacity-0"
+        >
+          <ul>
+            <AddMenuItem
+              to="/record"
+              accent
+              onSelect={close}
+              icon={<Timer className="h-5 w-5" strokeWidth={2} />}
+              title={t ? 'Open timer' : 'Start timer'}
+              description={t ? 'Back to your session in progress' : 'Time a session as you practice'}
+            />
+            <AddMenuItem to="/new" onSelect={close} icon={<PenLine className="h-5 w-5" strokeWidth={2} />} title="Log manually" description="Add a session you already did" />
+          </ul>
+        </div>
+      )}
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="Add"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpenAt(open ? null : loc.key)}
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-basil-600 text-white shadow-glow transition hover:bg-basil-700 active:scale-95"
+      >
+        <Plus className={clsx('h-7 w-7 transition-transform duration-200', open && 'rotate-45')} strokeWidth={2.25} />
+      </button>
+    </div>
   )
 }
 
@@ -104,31 +197,23 @@ export function Layout() {
         </Link>
         <BellLink />
       </header>
-      <main className="pb-40">
+      <main className="pb-44">
         <Outlet />
       </main>
       <TimerPill />
       <ScrollRestoration getKey={(loc) => loc.pathname} />
       <nav className="fixed inset-x-0 bottom-[max(0.875rem,env(safe-area-inset-bottom))] z-30 px-4">
-        <div className="mx-auto flex max-w-sm items-center gap-2">
-          <div className="flex h-14 flex-1 items-center rounded-full bg-surface/85 px-2 shadow-float backdrop-blur-xl backdrop-saturate-150">
-            <DockLink to="/" end label="Feed">
-              <Home className="h-[22px] w-[22px]" strokeWidth={2} />
-            </DockLink>
-            <DockLink to="/people" label="People">
-              <Search className="h-[22px] w-[22px]" strokeWidth={2} />
-            </DockLink>
-            <DockLink to={`/u/${me.username}`} label="Your profile">
-              <UserRound className="h-[22px] w-[22px]" strokeWidth={2} />
-            </DockLink>
-          </div>
-          <NavLink
-            to="/record"
-            aria-label="Record"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-basil-600 shadow-glow transition active:scale-95"
-          >
-            <span className="h-4 w-4 rounded-full bg-white" />
-          </NavLink>
+        <div className="relative mx-auto flex h-[68px] max-w-sm items-center rounded-full bg-surface/85 py-1.5 pr-1.5 pl-2 shadow-float backdrop-blur-xl backdrop-saturate-150">
+          <DockLink to="/" end label="Feed">
+            <Home className="h-[22px] w-[22px]" strokeWidth={2} />
+          </DockLink>
+          <DockLink to="/people" label="People">
+            <Search className="h-[22px] w-[22px]" strokeWidth={2} />
+          </DockLink>
+          <DockLink to={`/u/${me.username}`} label="Your profile">
+            <UserRound className="h-[22px] w-[22px]" strokeWidth={2} />
+          </DockLink>
+          <AddButton />
         </div>
       </nav>
     </div>

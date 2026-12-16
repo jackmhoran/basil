@@ -56,3 +56,16 @@ export function useMe(): Profile {
   if (!profile) throw new Error('useMe used outside an authenticated route')
   return profile
 }
+
+const NEXT_KEY = 'basil:next'
+
+/** Remember where a signed-out visitor was going (e.g. a shared link), across the login or Google round trip. */
+export function rememberNext(path: string) {
+  if (path !== '/' && !path.startsWith('/login') && !path.startsWith('/signup')) sessionStorage.setItem(NEXT_KEY, path)
+}
+export function peekNext(): string {
+  return sessionStorage.getItem(NEXT_KEY) || '/'
+}
+export function clearNext() {
+  sessionStorage.removeItem(NEXT_KEY)
+}

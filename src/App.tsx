@@ -1,7 +1,8 @@
-import { Navigate, Outlet, createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Outlet, createBrowserRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { Layout, Logo } from './components/Layout'
 import { PageSpinner } from './components/ui'
-import { useAuth } from './lib/auth'
+import { clearNext, peekNext, rememberNext, useAuth } from './lib/auth'
 import { isConfigured } from './lib/supabase'
 import { ActivityDetail } from './pages/ActivityDetail'
 import { EditActivity, NewActivity } from './pages/ActivityForm'
@@ -15,8 +16,15 @@ import { Settings } from './pages/Settings'
 
 function RequireAuth() {
   const { session, profile, loading, refreshProfile } = useAuth()
+  const loc = useLocation()
+  useEffect(() => {
+    if (session) clearNext()
+  }, [session])
   if (loading) return <PageSpinner />
-  if (!session) return <Navigate to="/login" replace />
+  if (!session) {
+    rememberNext(loc.pathname + loc.search)
+    return <Navigate to="/login" replace />
+  }
   if (!profile)
     return (
       <div className="flex flex-col items-center gap-3 p-6 text-center text-stone-500">
@@ -32,7 +40,7 @@ function RequireAuth() {
 function PublicOnly() {
   const { session, loading } = useAuth()
   if (loading) return <PageSpinner />
-  if (session) return <Navigate to="/" replace />
+  if (session) return <Navigate to={peekNext()} replace />
   return <Outlet />
 }
 

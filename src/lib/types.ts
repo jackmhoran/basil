@@ -8,10 +8,11 @@ export interface Profile {
   bio: string
   avatar_path: string | null
   timezone: string
+  is_private: boolean
   created_at: string
 }
 
-export type ProfileLite = Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_path'>
+export type ProfileLite = Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_path'> & { is_private?: boolean }
 
 export interface ActivityType {
   id: string
@@ -70,7 +71,8 @@ export interface StatRow {
   activity_tags: { tag_id: number }[]
 }
 
-export type NotificationKind = 'snap' | 'comment' | 'follow'
+export type NotificationKind = 'snap' | 'comment' | 'follow' | 'follow_request' | 'follow_accept'
+export type FollowStatus = 'none' | 'pending' | 'accepted'
 
 export interface AppNotification {
   id: number

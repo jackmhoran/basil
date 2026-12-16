@@ -3,6 +3,7 @@ import { Sprout } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ActivityCard } from '../components/ActivityCard'
 import { Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
+import { WeekCard } from '../components/WeekCard'
 import { fetchFollowingIds } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { useActivityList } from '../lib/queries'
@@ -15,6 +16,7 @@ export function Feed() {
 
   return (
     <div className="space-y-2.5 px-3 pt-1 pb-4">
+      <WeekCard />
       {(following.isPending || list.isPending) && <PageSpinner />}
       <ErrorNote error={following.error ?? list.error} />
       {list.isSuccess && list.items.length === 0 && (

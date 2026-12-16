@@ -4,9 +4,12 @@ import { Calendar, Clock, Lock, MoreHorizontal, Pencil, SearchX, Send, Trash2 } 
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MediaFull } from '../components/Media'
+import { FollowButton } from '../components/FollowButton'
+import { useFollowStatus } from '../lib/follows'
+import { ShareButton } from '../components/Share'
 import { SnapButton } from '../components/Snap'
 import { Avatar, displayName, Empty, ErrorNote, PageSpinner } from '../components/ui'
-import { addComment, deleteActivity, deleteComment, fetchActivity, fetchComments, fetchSnappers } from '../lib/api'
+import { addComment, deleteActivity, deleteComment, fetchActivity, fetchActivityOwner, fetchComments, fetchSnappers } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { formatDateTime, formatDuration, timeAgo } from '../lib/time'
 import type { Activity } from '../lib/types'
@@ -16,8 +19,39 @@ export function ActivityDetail() {
   const q = useQuery({ queryKey: ['activity', id], queryFn: () => fetchActivity(id!) })
   if (q.isPending) return <PageSpinner />
   if (q.error) return <ErrorNote error={q.error} />
-  if (!q.data) return <Empty icon={<SearchX className="h-7 w-7" />} title="Activity not found">It may be private or deleted.</Empty>
+  if (!q.data) return <Hidden id={id!} />
   return <Detail a={q.data} />
+}
+
+/** A link to a session you can't see: say whose it is and offer a follow request. */
+function Hidden({ id }: { id: string }) {
+  const owner = useQuery({ queryKey: ['activityOwner', id], queryFn: () => fetchActivityOwner(id) })
+  const status = useFollowStatus(owner.data?.id ?? '')
+  if (owner.isPending) return <PageSpinner />
+  if (!owner.data) return <Empty icon={<SearchX className="h-7 w-7" />} title="Session not found">It may have been deleted.</Empty>
+  const p = owner.data
+  return (
+    <div className="px-3 pt-4">
+      <div className="card flex flex-col items-center px-6 py-10 text-center">
+        <Avatar profile={p} size={64} link />
+        <Link to={`/u/${p.username}`} className="mt-3 text-lg font-semibold">
+          {displayName(p)}
+        </Link>
+        <p className="font-mono text-[11px] text-stone-500">@{p.username}</p>
+        <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-ink">
+          <Lock className="h-4 w-4 text-stone-400" /> This session is private
+        </p>
+        <p className="mt-1 max-w-64 text-sm text-stone-500">
+          {status === 'pending'
+            ? 'Request sent. You’ll be able to open it once they accept.'
+            : status === 'accepted'
+              ? 'They’ve kept this one to themselves.'
+              : 'Follow them to see their sessions. They’ll get a request.'}
+        </p>
+        {status !== 'accepted' && <FollowButton profile={p} className="mt-5 min-w-32" />}
+      </div>
+    </div>
+  )
 }
 
 function Detail({ a }: { a: Activity }) {
@@ -48,6 +82,9 @@ function Detail({ a }: { a: Activity }) {
           </Link>
           <div className="text-xs text-stone-500">@{a.profile.username}</div>
         </div>
+        {a.visibility === 'public' && (
+          <ShareButton path={`/a/${a.id}`} title={a.title || 'Untitled session'} text={`${displayName(a.profile)}'s session on Basil`} className="icon-btn" />
+        )}
         {mine && (
           <div className="relative">
             <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="More">
@@ -77,7 +114,7 @@ function Detail({ a }: { a: Activity }) {
           <Stat label="Time" value={formatDuration(a.duration_seconds)} icon={<Clock className="h-3.5 w-3.5" />} />
           <Stat
             label="Visibility"
-            value={a.visibility === 'private' ? 'Only you' : 'Public'}
+            value={a.visibility === 'private' ? 'Only you' : a.profile.is_private === false ? 'Everyone' : 'Followers'}
             icon={a.visibility === 'private' ? <Lock className="h-3.5 w-3.5" /> : undefined}
           />
         </div>
