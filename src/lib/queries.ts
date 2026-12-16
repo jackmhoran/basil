@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { fetchActivities, fetchTags, fetchTypes, fetchUnreadCount, PAGE_SIZE, type ActivityFilter } from './api'
+import { fetchActivities, fetchProjects, fetchTags, fetchTypes, fetchUnreadCount, PAGE_SIZE, type ActivityFilter } from './api'
 import { useMe } from './auth'
 import type { ActivityType, Tag } from './types'
 
@@ -35,4 +35,9 @@ export function useUnreadCount() {
     queryFn: () => fetchUnreadCount(me.id),
     refetchInterval: 30_000,
   })
+}
+
+export function useMyProjects() {
+  const me = useMe()
+  return useQuery({ queryKey: ['projects', me.id], queryFn: () => fetchProjects(me.id) })
 }

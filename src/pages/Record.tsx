@@ -4,9 +4,10 @@ import { Flame, Pause, PenLine, Play, Square, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { HeroTile, TypeMark } from '../components/brand'
+import { ProjectPicker } from '../components/ProjectPicker'
 import { fetchStatRows } from '../lib/api'
 import { useMe } from '../lib/auth'
-import { useTypes } from '../lib/queries'
+import { useMyProjects, useTypes } from '../lib/queries'
 import { computeStreaks, dayKey, formatClock, formatDuration } from '../lib/time'
 import { timer, useTimer } from '../lib/timer'
 
@@ -28,6 +29,8 @@ export function Record() {
     }
   }, [stats.data, tz])
   const [typeId, setTypeId] = useState(() => localStorage.getItem(LAST_TYPE) ?? 'music')
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const projects = useMyProjects()
   const [, tick] = useState(0)
 
   useEffect(() => {
@@ -37,6 +40,12 @@ export function Record() {
   }, [t?.runningSince])
 
   const activeType = t?.typeId ?? typeId
+  const activeProject = t ? (t.projectId ?? null) : projectId
+  const projectName = projects.data?.find((p) => p.id === activeProject)?.name
+  const pickProject = (id: string | null) => {
+    setProjectId(id)
+    if (t) timer.setProject(id)
+  }
   const pickType = (id: string) => {
     localStorage.setItem(LAST_TYPE, id)
     setTypeId(id)
@@ -53,7 +62,7 @@ export function Record() {
     <div className="space-y-3 px-3 pt-1 pb-4">
       <div className="flex items-center px-1">
         <h1 className="flex-1 font-sans text-[26px] font-semibold tracking-[-0.035em]">Record</h1>
-        <Link to="/new" state={{ typeId: activeType }} className="chip-off h-8 text-[13px]">
+        <Link to="/new" state={{ typeId: activeType, projectId: activeProject }} className="chip-off h-8 text-[13px]">
           <PenLine className="h-3.5 w-3.5" /> Log manually
         </Link>
       </div>
@@ -67,11 +76,17 @@ export function Record() {
         ))}
       </div>
 
+      <div className="px-1">
+        <div className="eyebrow mb-1.5">Project</div>
+        <ProjectPicker value={activeProject} onChange={pickProject} typeId={activeType} onType={pickType} />
+      </div>
+
       <HeroTile square className="flex min-h-[340px] flex-col items-center justify-center px-6 py-8 text-center">
         <p className="flex items-center gap-2 font-mono text-[10px] font-medium tracking-[0.06em] text-white/75 uppercase">
           {running && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />}
           {status} · {byId.get(activeType)?.name ?? ''}
         </p>
+        {projectName && <p className="mt-1 max-w-full truncate text-sm font-medium text-white/90">{projectName}</p>}
         <div className={clsx('display mt-2 text-[88px] leading-none tracking-[-0.05em] transition-opacity', t && !running && 'opacity-60')}>
           {formatClock(elapsed)}
         </div>
@@ -79,7 +94,7 @@ export function Record() {
         <div className="mt-9 flex items-center gap-7">
           {!t ? (
             <button
-              onClick={() => timer.start(activeType)}
+              onClick={() => timer.start(activeType, activeProject)}
               className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-basil-600 shadow-float transition active:scale-95"
               aria-label="Start"
             >

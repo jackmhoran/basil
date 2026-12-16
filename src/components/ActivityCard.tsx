@@ -4,6 +4,7 @@ import { formatDuration, timeAgo } from '../lib/time'
 import type { Activity } from '../lib/types'
 import { TypeLabel } from './brand'
 import { AudioPlayer, MediaTile } from './Media'
+import { ProjectPill } from './ProjectBits'
 import { ShareButton } from './Share'
 import { SnapButton } from './Snap'
 import { Avatar, displayName } from './ui'
@@ -14,12 +15,15 @@ import { Avatar, displayName } from './ui'
  * - one photo/video → stats, then the photo inset
  * - one audio clip  → stats, then an inline waveform player
  * - several items   → stats, then a scrollable media strip
+ *
+ * `hideProject` drops the project pill, e.g. on the project's own page.
  */
-export function ActivityCard({ activity: a }: { activity: Activity }) {
+export function ActivityCard({ activity: a, hideProject = false }: { activity: Activity; hideProject?: boolean }) {
   const nav = useNavigate()
   const commentCount = a.comments[0]?.count ?? 0
   const media = a.media
   const single = media.length === 1 ? media[0] : null
+  const project = !hideProject && a.project ? <ProjectPill project={a.project} className="mt-2" /> : null
   const tags = a.activity_tags.length > 0 && (
     <div className="flex flex-wrap gap-1.5">
       {a.activity_tags.map(({ tag }) => (
@@ -54,12 +58,14 @@ export function ActivityCard({ activity: a }: { activity: Activity }) {
         <>
           <div className="display mt-4 text-[52px] leading-[0.9]">{formatDuration(a.duration_seconds)}</div>
           <h3 className="mt-2.5 font-sans text-[17px] leading-snug font-semibold tracking-[-0.02em]">{a.title || 'Untitled session'}</h3>
+          {project}
           {a.description && <p className="mt-1 line-clamp-3 text-sm leading-relaxed whitespace-pre-line text-stone-500">{a.description}</p>}
           {tags && <div className="mt-3">{tags}</div>}
         </>
       ) : (
         <>
           <h3 className="mt-3 font-sans text-[17px] leading-snug font-semibold tracking-[-0.02em]">{a.title || 'Untitled session'}</h3>
+          {project}
           {a.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed whitespace-pre-line text-stone-500">{a.description}</p>}
           <div className="mt-3 flex items-end gap-6">
             <div>

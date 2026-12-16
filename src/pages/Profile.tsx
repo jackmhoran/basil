@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Flame, FolderOpen, Images, Lock, SearchX, Settings, Sprout } from 'lucide-react'
+import { Flame, Folder, FolderOpen, Images, Lock, SearchX, Settings, Sprout } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ActivityCard } from '../components/ActivityCard'
@@ -13,14 +13,15 @@ import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { useFollowStatus } from '../lib/follows'
 import { ShareButton } from '../components/Share'
+import { ProjectCard } from '../components/ProjectBits'
 import { Avatar, Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
-import { fetchFollowCounts, fetchProfileByUsername, fetchStatRows } from '../lib/api'
+import { fetchFollowCounts, fetchProfileByUsername, fetchProjects, fetchStatRows } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { useActivityList } from '../lib/queries'
 import { addDays, computeStreaks, dayKey, weekKey } from '../lib/time'
 import type { Profile as P, StatRow } from '../lib/types'
 
-type View = 'progress' | 'activities' | 'gallery'
+type View = 'progress' | 'activities' | 'projects' | 'gallery'
 
 export function Profile() {
   const { username } = useParams()
@@ -92,14 +93,14 @@ function ProfileContent({ profile }: { profile: P }) {
       <Header profile={profile} isMe={profile.id === me.id} />
 
       <div role="tablist" className="sticky top-14 z-10 mt-2 flex border-b border-stone-200 bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150">
-        {(['progress', 'activities', 'gallery'] as const).map((v) => (
+        {(['progress', 'activities', 'projects', 'gallery'] as const).map((v) => (
           <button
             key={v}
             role="tab"
             aria-selected={view === v}
             onClick={() => setView(v)}
             className={clsx(
-              '-mb-px flex-1 border-b-2 py-3 text-[15px] font-semibold capitalize transition-colors',
+              '-mb-px min-w-0 flex-1 border-b-2 py-3 text-[15px] font-semibold whitespace-nowrap capitalize transition-colors',
               view === v ? 'border-ink text-ink' : 'border-transparent text-stone-400 hover:text-stone-600',
             )}
           >
@@ -121,6 +122,7 @@ function ProfileContent({ profile }: { profile: P }) {
         </div>
       )}
       {view === 'activities' && <ActivitiesTab profile={profile} filters={filters} setFilters={setFilters} usedTypes={usedTypes} />}
+      {view === 'projects' && <ProjectsTab profile={profile} isMe={profile.id === me.id} />}
       {view === 'gallery' && <GalleryTab profile={profile} />}
     </div>
   )
@@ -323,6 +325,26 @@ function GalleryTab({ profile }: { profile: P }) {
       {list.isSuccess && list.items.length === 0 && <Empty icon={<Images className="h-7 w-7" />} title="No media yet">Photos, video and audio from activities show up here.</Empty>}
       <Gallery items={list.items} />
       <LoadMore hasNext={!!list.hasNextPage} loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()} />
+    </div>
+  )
+}
+
+function ProjectsTab({ profile, isMe }: { profile: P; isMe: boolean }) {
+  const q = useQuery({ queryKey: ['projects', profile.id], queryFn: () => fetchProjects(profile.id) })
+  return (
+    <div className="space-y-2 px-3 pt-3 pb-4">
+      {q.isPending && <PageSpinner />}
+      <ErrorNote error={q.error} />
+      {q.isSuccess && q.data.length === 0 && (
+        <Empty icon={<Folder className="h-7 w-7" />} title="No projects yet">
+          {isMe
+            ? 'Name what you’re working on (an album, a novel, a mural) when you log or record a session, and it shows up here.'
+            : 'Projects show up here once they file a session under one.'}
+        </Empty>
+      )}
+      {q.data?.map((p) => (
+        <ProjectCard key={p.id} project={p} />
+      ))}
     </div>
   )
 }

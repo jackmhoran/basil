@@ -34,6 +34,7 @@ export interface Media {
   path: string
   mime: string
   position: number
+  label: string
 }
 
 export interface Activity {
@@ -46,6 +47,8 @@ export interface Activity {
   duration_seconds: number
   visibility: Visibility
   created_at: string
+  project_id: string | null
+  project: ProjectLite | null
   profile: ProfileLite
   activity_tags: { tag: Tag }[]
   media: Media[]
@@ -82,4 +85,20 @@ export interface AppNotification {
   actor: ProfileLite
   activity: { id: string; title: string; type_id: string } | null
   comment: { body: string } | null
+}
+
+export interface Project {
+  id: string
+  user_id: string
+  name: string
+  type_id: string | null
+  created_at: string
+  last_active_at: string
+}
+
+export type ProjectLite = Pick<Project, 'id' | 'name' | 'type_id'>
+
+/** A project with the light stats used in lists. */
+export interface ProjectSummary extends Project {
+  activities: { started_at: string; duration_seconds: number }[]
 }

@@ -9,8 +9,9 @@ import { TagPicker } from '../components/TagPicker'
 import { Empty, ErrorNote, PageSpinner, Spinner } from '../components/ui'
 
 const VideoEditor = lazy(() => import('../components/VideoEditor').then((m) => ({ default: m.VideoEditor })))
-import { addMediaRows, createActivity, fetchActivity, removeMedia, updateActivity, type ActivityInput } from '../lib/api'
+import { addMediaRows, setMediaLabel, createActivity, fetchActivity, removeMedia, updateActivity, type ActivityInput } from '../lib/api'
 import { BackButton } from '../components/BackButton'
+import { ProjectPicker } from '../components/ProjectPicker'
 import { useMe } from '../lib/auth'
 import { kindOf, LIMITS, uploadActivityFile, validateFile } from '../lib/media'
 import { useTypes } from '../lib/queries'
@@ -22,6 +23,7 @@ interface NewFile {
   id: string
   file: File
   preview: string
+  label?: string
   poster?: string | null
 }
 
@@ -29,9 +31,10 @@ export function NewActivity() {
   const loc = useLocation()
   const fromTimer = Boolean((loc.state as { fromTimer?: boolean } | null)?.fromTimer)
   const typeHint = (loc.state as { typeId?: string } | null)?.typeId
+  const projectHint = (loc.state as { projectId?: string | null } | null)?.projectId ?? null
   const t = fromTimer ? timer.elapsed() : 0
   const snapshot = useMemo(() => {
-    const s = JSON.parse(localStorage.getItem('basil.timer') ?? 'null') as { typeId: string; startedAt: string } | null
+    const s = JSON.parse(localStorage.getItem('basil.timer') ?? 'null') as { typeId: string; startedAt: string; projectId?: string | null } | null
     return fromTimer && s ? s : null
   }, [fromTimer])
 
@@ -45,6 +48,7 @@ export function NewActivity() {
         started_at: snapshot?.startedAt ?? new Date(Date.now() - 30 * 60_000).toISOString(),
         duration_seconds: snapshot ? Math.max(60, Math.round(t / 60000) * 60) : 30 * 60,
         visibility: 'public',
+        project_id: snapshot ? (snapshot.projectId ?? null) : projectHint,
       }}
       initialTags={[]}
     />
@@ -68,6 +72,7 @@ export function EditActivity() {
         started_at: a.started_at,
         duration_seconds: a.duration_seconds,
         visibility: a.visibility,
+        project_id: a.project_id,
       }}
       initialTags={a.activity_tags.map((t) => t.tag.id)}
     />
@@ -99,6 +104,8 @@ function ActivityForm({
   const [minutes, setMinutes] = useState(Math.floor((initial.duration_seconds % 3600) / 60))
   const [visibility, setVisibility] = useState<Visibility>(initial.visibility)
   const [keptMedia, setKeptMedia] = useState<Media[]>(existing?.media ?? [])
+  const [projectId, setProjectId] = useState<string | null>(initial.project_id)
+  const [labels, setLabels] = useState<Record<string, string>>(() => Object.fromEntries((existing?.media ?? []).map((m) => [m.id, m.label ?? ''])))
   const [files, setFiles] = useState<NewFile[]>([])
   const [videoQueue, setVideoQueue] = useState<File[]>([])
   const [busy, setBusy] = useState<string | null>(null)
@@ -119,7 +126,7 @@ function ActivityForm({
       }
       const err = validateFile(file)
       if (err) errs.push(err)
-      else next.push({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) })
+      else next.push({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file), label: kindOf(file) === 'audio' ? file.name.replace(/\.[^.]+$/, '').slice(0, 80) : undefined })
     }
     // Videos go through the trim/crop/compress editor first, one at a time.
     const videos = next.filter((n) => kindOf(n.file) === 'video')
@@ -147,6 +154,7 @@ function ActivityForm({
       started_at: new Date(startedAt).toISOString(),
       duration_seconds: duration,
       visibility,
+      project_id: projectId,
     }
     try {
       setBusy('Saving…')
@@ -156,6 +164,7 @@ function ActivityForm({
         await updateActivity(id, input, tagIds)
         const removed = existing.media.filter((m) => !keptMedia.some((k) => k.id === m.id))
         if (removed.length) await removeMedia(removed.map((m) => m.id), removed.map((m) => m.path))
+        for (const m of keptMedia) if ((labels[m.id] ?? '').trim() !== (m.label ?? '')) await setMediaLabel(m.id, labels[m.id] ?? '')
       } else {
         id = await createActivity(me.id, input, tagIds)
       }
@@ -164,7 +173,7 @@ function ActivityForm({
       for (const [i, f] of files.entries()) {
         setBusy(`Uploading ${i + 1} of ${files.length}…`)
         const up = await uploadActivityFile(me.id, id, f.file)
-        rows.push({ activity_id: id, user_id: me.id, kind: up.kind, path: up.path, mime: up.mime, position: startPos + i })
+        rows.push({ activity_id: id, user_id: me.id, kind: up.kind, path: up.path, mime: up.mime, position: startPos + i, label: (f.label ?? '').trim().slice(0, 80) })
       }
       await addMediaRows(rows)
       if (fromTimer) timer.clear()
@@ -172,6 +181,9 @@ function ActivityForm({
         qc.invalidateQueries({ queryKey: ['activities'] }),
         qc.invalidateQueries({ queryKey: ['stats'] }),
         qc.invalidateQueries({ queryKey: ['activity', id] }),
+        qc.invalidateQueries({ queryKey: ['projects'] }),
+        qc.invalidateQueries({ queryKey: ['project'] }),
+        qc.invalidateQueries({ queryKey: ['projectMedia'] }),
       ])
       nav(`/a/${id}`, { replace: true })
     } catch (err) {
@@ -214,6 +226,19 @@ function ActivityForm({
       </div>
 
       <div>
+        <label className="label">Project</label>
+        <ProjectPicker
+          value={projectId}
+          onChange={setProjectId}
+          typeId={typeId}
+          onType={(id) => {
+            if (id !== typeId) setTagIds([])
+            setTypeId(id)
+          }}
+        />
+      </div>
+
+      <div>
         <label className="label">Tags</label>
         <TagPicker typeId={typeId} value={tagIds} onChange={setTagIds} />
       </div>
@@ -252,25 +277,48 @@ function ActivityForm({
 
       <div>
         <label className="label">Media</label>
+        {(keptMedia.some((m) => m.kind === 'audio') || files.some((f) => kindOf(f.file) === 'audio')) && (
+          <ul className="mb-2 space-y-2">
+            {keptMedia
+              .filter((m) => m.kind === 'audio')
+              .map((m) => (
+                <AudioRow
+                  key={m.id}
+                  label={labels[m.id] ?? ''}
+                  placeholder="Name this audio"
+                  onLabel={(v) => setLabels((l) => ({ ...l, [m.id]: v }))}
+                  onRemove={() => setKeptMedia((k) => k.filter((x) => x.id !== m.id))}
+                />
+              ))}
+            {files
+              .filter((f) => kindOf(f.file) === 'audio')
+              .map((f) => (
+                <AudioRow
+                  key={f.id}
+                  label={f.label ?? ''}
+                  placeholder={f.file.name}
+                  onLabel={(v) => setFiles((fs) => fs.map((x) => (x.id === f.id ? { ...x, label: v } : x)))}
+                  onRemove={() => {
+                    URL.revokeObjectURL(f.preview)
+                    setFiles((fs) => fs.filter((x) => x.id !== f.id))
+                  }}
+                />
+              ))}
+          </ul>
+        )}
         <div className="grid grid-cols-3 gap-2">
-          {keptMedia.map((m) => (
+          {keptMedia.filter((m) => m.kind !== 'audio').map((m) => (
             <div key={m.id} className="relative aspect-square overflow-hidden rounded-tile bg-stone-200">
               <MediaTile media={m} className="h-full w-full" />
               <RemoveBtn onClick={() => setKeptMedia((k) => k.filter((x) => x.id !== m.id))} />
             </div>
           ))}
-          {files.map((f) => {
+          {files.filter((f) => kindOf(f.file) !== 'audio').map((f) => {
             const kind = kindOf(f.file)
             return (
               <div key={f.id} className="relative flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-stone-200">
                 {kind === 'image' && <img src={f.preview} className="h-full w-full object-cover" alt="" />}
                 {kind === 'video' && <VideoThumb src={f.preview} poster={f.poster} />}
-                {kind === 'audio' && (
-                  <div className="flex flex-col items-center gap-1 p-2 text-center text-xs text-stone-600">
-                    <Music className="h-6 w-6 text-basil-600" />
-                    <span className="line-clamp-2 break-all">{f.file.name}</span>
-                  </div>
-                )}
                 <RemoveBtn
                   onClick={() => {
                     URL.revokeObjectURL(f.preview)
@@ -383,5 +431,24 @@ function VideoThumb({ src, poster }: { src: string; poster?: string | null }) {
         </span>
       </span>
     </button>
+  )
+}
+
+function AudioRow({ label, placeholder, onLabel, onRemove }: { label: string; placeholder: string; onLabel: (v: string) => void; onRemove: () => void }) {
+  return (
+    <li className="flex items-center gap-2 rounded-tile bg-basil-50 py-1.5 pr-1.5 pl-3">
+      <Music className="h-4 w-4 shrink-0 text-basil-600" />
+      <input
+        className="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-stone-400"
+        value={label}
+        maxLength={80}
+        placeholder={placeholder}
+        aria-label="Audio name"
+        onChange={(e) => onLabel(e.target.value)}
+      />
+      <button type="button" onClick={onRemove} className="icon-btn h-8 w-8 text-stone-500" aria-label="Remove audio">
+        <X className="h-4 w-4" />
+      </button>
+    </li>
   )
 }

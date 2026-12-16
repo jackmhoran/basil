@@ -4,6 +4,7 @@ import { Calendar, Clock, Lock, MoreHorizontal, Pencil, SearchX, Send, Trash2 } 
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MediaFull } from '../components/Media'
+import { ProjectPill } from '../components/ProjectBits'
 import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { useFollowStatus } from '../lib/follows'
@@ -70,6 +71,8 @@ function Detail({ a }: { a: Activity }) {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['activities'] })
       await qc.invalidateQueries({ queryKey: ['stats'] })
+      void qc.invalidateQueries({ queryKey: ['projects'] })
+      void qc.invalidateQueries({ queryKey: ['projectMedia'] })
       nav(`/u/${me.username}`, { replace: true })
     },
   })
@@ -114,6 +117,7 @@ function Detail({ a }: { a: Activity }) {
 
       <div className="px-4 pt-4">
         <h1 className="text-[30px] leading-[1.1] font-semibold">{a.title || 'Untitled session'}</h1>
+        {a.project && <ProjectPill project={a.project} size="md" className="mt-2.5" />}
         <div className="card mt-4 grid grid-cols-3 divide-x divide-stone-200/70 py-3">
           <Stat label="Type" value={<TypeLabel typeId={a.type_id} />} />
           <Stat label="Time" value={formatDuration(a.duration_seconds)} icon={<Clock className="h-3.5 w-3.5" />} />

@@ -69,34 +69,47 @@ function useAudioDuration(url: string | null) {
   return d
 }
 
-/** Inline player: play button, tappable waveform, time. Used for audio posts. */
-export function AudioPlayer({ media, className }: { media: Media; className?: string }) {
+/** Inline player: play button, tappable waveform, time. Used for audio posts. Shows the clip's label above the waveform when it has one. */
+export function AudioPlayer({ media, className, showLabel = true }: { media: Media; className?: string; showLabel?: boolean }) {
   const url = useMediaUrl(media.path)
   const { current, progress } = useAudioPlayer()
   const duration = useAudioDuration(url)
   const bars = useMemo(() => waveform(media.id, 40), [media.id])
   const p = current === media.id ? progress : 0
+  const label = showLabel ? media.label?.trim() : ''
+  const wave = (
+    <button
+      type="button"
+      aria-label="Seek"
+      disabled={!url}
+      className={clsx('flex items-center gap-[2px]', label ? 'h-6 w-full' : 'h-8 flex-1')}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        if (url) audioPlayer.seek(media.id, url, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)))
+      }}
+    >
+      {bars.map((h, i) => (
+        <span
+          key={i}
+          className={clsx('flex-1 rounded-full transition-colors', i / bars.length < p ? 'bg-basil-600' : 'bg-basil-200')}
+          style={{ height: `${h}%` }}
+        />
+      ))}
+    </button>
+  )
   return (
     <div className={clsx('flex items-center gap-3 rounded-tile bg-basil-50 p-2.5 pr-3.5', className)} onClick={(e) => e.stopPropagation()}>
       <AudioButton media={media} size="sm" />
-      <button
-        type="button"
-        aria-label="Seek"
-        disabled={!url}
-        className="flex h-8 flex-1 items-center gap-[2px]"
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          if (url) audioPlayer.seek(media.id, url, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)))
-        }}
-      >
-        {bars.map((h, i) => (
-          <span
-            key={i}
-            className={clsx('flex-1 rounded-full transition-colors', i / bars.length < p ? 'bg-basil-600' : 'bg-basil-200')}
-            style={{ height: `${h}%` }}
-          />
-        ))}
-      </button>
+      {label ? (
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] leading-tight font-semibold text-basil-900" title={label}>
+            {label}
+          </div>
+          <div className="mt-1 flex">{wave}</div>
+        </div>
+      ) : (
+        wave
+      )}
       <span className="w-9 text-right font-mono text-[11px] text-basil-800 tabular-nums">
         {duration ? fmtSecs(p > 0 ? p * duration : duration) : ''}
       </span>
@@ -134,12 +147,22 @@ export function MediaTile({ media, className }: { media: Media; className?: stri
 /** Full-size media for the activity page. */
 export function MediaFull({ media }: { media: Media }) {
   const url = useMediaUrl(media.path)
-  if (media.kind === 'audio')
+  if (media.kind === 'audio') {
+    const label = media.label?.trim()
     return (
-      <div className="flex aspect-[4/3] w-full items-center bg-basil-50 p-5">
-        <AudioPlayer media={media} className="w-full bg-surface" />
+      <div className="flex aspect-[4/3] w-full flex-col justify-center gap-3 bg-basil-50 p-5">
+        {label && (
+          <div className="min-w-0 px-1">
+            <div className="font-mono text-[10px] font-medium tracking-[0.06em] text-basil-700 uppercase">Audio</div>
+            <p className="mt-0.5 truncate text-lg leading-tight font-semibold tracking-[-0.02em] text-basil-950" title={label}>
+              {label}
+            </p>
+          </div>
+        )}
+        <AudioPlayer media={media} showLabel={false} className="w-full bg-surface" />
       </div>
     )
+  }
   if (!url) return <div className="aspect-square w-full animate-pulse bg-stone-200" />
   if (media.kind === 'image') return <img src={url} alt="" className="max-h-[75vh] w-full object-contain" />
   return <video src={url} controls playsInline className="max-h-[75vh] w-full bg-black" />

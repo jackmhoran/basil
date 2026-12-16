@@ -1,15 +1,16 @@
 import { supabase } from './supabase'
-import type { Activity, ActivityType, AppNotification, Comment, Profile, ProfileLite, StatRow, Tag, Visibility } from './types'
+import type { Activity, ActivityType, AppNotification, Comment, Media, Profile, ProfileLite, Project, ProjectSummary, StatRow, Tag, Visibility } from './types'
 
 export const PAGE_SIZE = 15
 
 const PROFILE_LITE = 'id,username,display_name,avatar_path,is_private'
-const ACTIVITY_FIELDS = `id,user_id,type_id,title,description,started_at,duration_seconds,visibility,created_at,
+const ACTIVITY_FIELDS = `id,user_id,type_id,title,description,started_at,duration_seconds,visibility,created_at,project_id,
+project:projects(id,name,type_id),
 profile:profiles!activities_user_id_fkey(${PROFILE_LITE}),
 activity_tags(tag:tags(id,type_id,name)),
 snaps(user_id),
 comments(count)`
-const MEDIA = 'id,activity_id,kind,path,mime,position'
+const MEDIA = 'id,activity_id,kind,path,mime,position,label'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -113,6 +114,7 @@ export interface ActivityFilter {
   tagId?: number | null
   q?: string
   mediaOnly?: boolean
+  projectId?: string | null
 }
 
 export async function fetchActivities(f: ActivityFilter, page: number): Promise<Activity[]> {
@@ -122,6 +124,7 @@ export async function fetchActivities(f: ActivityFilter, page: number): Promise<
   let q = supabase.from('activities').select(select)
   if (f.userIds) q = q.in('user_id', f.userIds)
   if (f.typeId) q = q.eq('type_id', f.typeId)
+  if (f.projectId) q = q.eq('project_id', f.projectId)
   if (f.tagId) q = q.eq('ft.tag_id', f.tagId)
   const s = f.q?.replace(/[,()%*\\]/g, ' ').trim()
   if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%`)
@@ -162,6 +165,7 @@ export interface ActivityInput {
   started_at: string
   duration_seconds: number
   visibility: Visibility
+  project_id: string | null
 }
 
 export async function createActivity(userId: string, input: ActivityInput, tagIds: number[]): Promise<string> {
@@ -176,7 +180,7 @@ export async function updateActivity(id: string, input: ActivityInput, tagIds: n
   if (tagIds.length) check(await supabase.from('activity_tags').insert(tagIds.map((tag_id) => ({ activity_id: id, tag_id }))))
 }
 
-export async function addMediaRows(rows: { activity_id: string; user_id: string; kind: string; path: string; mime: string; position: number }[]) {
+export async function addMediaRows(rows: { activity_id: string; user_id: string; kind: string; path: string; mime: string; position: number; label?: string }[]) {
   if (rows.length) check(await supabase.from('activity_media').insert(rows))
 }
 
@@ -189,6 +193,57 @@ export async function deleteActivity(a: Pick<Activity, 'id' | 'media'>) {
   const paths = a.media.map((m) => m.path)
   if (paths.length) await supabase.storage.from('media').remove(paths)
   check(await supabase.from('activities').delete().eq('id', a.id))
+}
+
+export async function setMediaLabel(id: string, label: string) {
+  check(await supabase.from('activity_media').update({ label: label.trim().slice(0, 80) }).eq('id', id))
+}
+
+// --- Projects ------------------------------------------------------------------------
+
+const PROJECT = 'id,user_id,name,type_id,created_at,last_active_at'
+
+/** A user's projects, most recently worked on first, with each one's (visible) sessions for totals. */
+export async function fetchProjects(userId: string): Promise<ProjectSummary[]> {
+  return check(
+    await supabase.from('projects').select(`${PROJECT},activities(started_at,duration_seconds)`).eq('user_id', userId).order('last_active_at', { ascending: false }),
+  ) as unknown as ProjectSummary[]
+}
+
+export async function fetchProject(id: string): Promise<(Project & { profile: ProfileLite }) | null> {
+  return check(
+    await supabase.from('projects').select(`${PROJECT},profile:profiles(${PROFILE_LITE})`).eq('id', id).maybeSingle(),
+  ) as unknown as (Project & { profile: ProfileLite }) | null
+}
+
+/** Every visible file across a project's sessions, newest session first. */
+export async function fetchProjectMedia(projectId: string): Promise<(Media & { activity: { id: string; title: string; started_at: string } })[]> {
+  const rows = check(
+    await supabase
+      .from('activity_media')
+      .select(`${MEDIA},activity:activities!inner(id,title,started_at,project_id)`)
+      .eq('activity.project_id', projectId),
+  ) as unknown as (Media & { activity: { id: string; title: string; started_at: string } })[]
+  return rows.sort((a, b) => b.activity.started_at.localeCompare(a.activity.started_at) || a.position - b.position)
+}
+
+export async function createProject(userId: string, name: string, typeId: string | null): Promise<Project> {
+  const clean = name.trim().slice(0, 80)
+  const res = await supabase.from('projects').insert({ user_id: userId, name: clean, type_id: typeId }).select(PROJECT).single()
+  if (!res.error) return res.data as Project
+  if (res.error.code === '23505') throw new Error(`You already have a project called “${clean}”`)
+  throw new Error(res.error.message)
+}
+
+export async function updateProject(id: string, patch: { name?: string; type_id?: string | null }) {
+  const res = await supabase.from('projects').update(patch).eq('id', id)
+  if (res.error?.code === '23505') throw new Error('You already have a project with that name')
+  check(res)
+}
+
+/** Deletes the project only; its sessions stay, just without a project. */
+export async function deleteProject(id: string) {
+  check(await supabase.from('projects').delete().eq('id', id))
 }
 
 // --- Snaps & comments ---------------------------------------------------------------

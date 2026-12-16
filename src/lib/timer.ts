@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 export interface TimerState {
   typeId: string
+  projectId?: string | null
   startedAt: string // ISO of first start
   accumulatedMs: number
   runningSince: number | null // epoch ms
@@ -35,8 +36,8 @@ window.addEventListener('storage', (e) => {
 })
 
 export const timer = {
-  start(typeId: string) {
-    write({ typeId, startedAt: new Date().toISOString(), accumulatedMs: 0, runningSince: Date.now() })
+  start(typeId: string, projectId: string | null = null) {
+    write({ typeId, projectId, startedAt: new Date().toISOString(), accumulatedMs: 0, runningSince: Date.now() })
   },
   pause() {
     if (!state?.runningSince) return
@@ -48,6 +49,9 @@ export const timer = {
   },
   setType(typeId: string) {
     if (state) write({ ...state, typeId })
+  },
+  setProject(projectId: string | null) {
+    if (state) write({ ...state, projectId })
   },
   clear() {
     write(null)
