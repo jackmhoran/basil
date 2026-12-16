@@ -7,12 +7,13 @@ import { ActivityCard } from '../components/ActivityCard'
 import { FilterBar, type Filters } from '../components/FilterBar'
 import { Gallery } from '../components/Gallery'
 import { Heatmap } from '../components/Heatmap'
+import { BestsCard, PeriodSummaryCard, RhythmCard, TopTagsCard, TypeBreakdownCard } from '../components/ProgressStats'
 import { WeeklyChart } from '../components/WeeklyChart'
 import { Avatar, Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
 import { fetchFollowCounts, fetchFollowingIds, fetchProfileByUsername, fetchStatRows, setFollow } from '../lib/api'
 import { useMe } from '../lib/auth'
-import { useActivityList, useTypes } from '../lib/queries'
-import { computeStreaks, dayKey, formatDuration, weekKey } from '../lib/time'
+import { useActivityList } from '../lib/queries'
+import { computeStreaks, dayKey, weekKey } from '../lib/time'
 import type { Profile as P, StatRow } from '../lib/types'
 
 type View = 'progress' | 'activities' | 'gallery'
@@ -76,7 +77,7 @@ function ProfileView({ profile }: { profile: P }) {
       {view === 'progress' && (
         <div className="space-y-4 p-4">
           <FilterBar value={{ ...filters, q: '' }} onChange={setFilters} typeIds={usedTypes} />
-          {stats.isPending ? <PageSpinner /> : <Progress rows={stats.data ?? []} tz={tz} filters={filters} />}
+          {stats.isPending ? <PageSpinner /> : <Progress rows={stats.data ?? []} tz={tz} filters={filters} setFilters={setFilters} />}
         </div>
       )}
       {view === 'activities' && <ActivitiesTab profile={profile} filters={filters} setFilters={setFilters} usedTypes={usedTypes} />}
@@ -170,57 +171,43 @@ function StreakTile({ label, value, hot }: { label: string; value: number; hot: 
   )
 }
 
-function Progress({ rows, tz, filters }: { rows: StatRow[]; tz: string; filters: Filters }) {
-  const { byId } = useTypes()
-  const filtered = rows.filter(
-    (r) => (!filters.typeId || r.type_id === filters.typeId) && (!filters.tagId || r.activity_tags.some((t) => t.tag_id === filters.tagId)),
+function Progress({ rows, tz, filters, setFilters }: { rows: StatRow[]; tz: string; filters: Filters; setFilters: (f: Filters) => void }) {
+  const filtered = useMemo(
+    () =>
+      rows.filter(
+        (r) => (!filters.typeId || r.type_id === filters.typeId) && (!filters.tagId || r.activity_tags.some((t) => t.tag_id === filters.tagId)),
+      ),
+    [rows, filters.typeId, filters.tagId],
   )
-  const { perDay, perWeek, byType } = useMemo(() => {
+  const { perDay, perWeek } = useMemo(() => {
     const perDay = new Map<string, number>()
     const perWeek = new Map<string, number>()
-    const byType = new Map<string, number>()
     for (const r of filtered) {
       const d = dayKey(r.started_at, tz)
       perDay.set(d, (perDay.get(d) ?? 0) + r.duration_seconds)
       const w = weekKey(d)
       perWeek.set(w, (perWeek.get(w) ?? 0) + r.duration_seconds)
-      byType.set(r.type_id, (byType.get(r.type_id) ?? 0) + r.duration_seconds)
     }
-    return { perDay, perWeek, byType }
+    return { perDay, perWeek }
   }, [filtered, tz])
   const thisWeek = weekKey(dayKey(new Date(), tz))
-  const weekRows = filtered.filter((r) => weekKey(dayKey(r.started_at, tz)) === thisWeek)
 
   if (rows.length === 0) return <Empty icon="🌱" title="No activity yet">Record a session to start the streak.</Empty>
+  if (filtered.length === 0) return <Empty icon="🔍" title="No sessions match these filters" />
 
   return (
     <>
+      <PeriodSummaryCard rows={filtered} tz={tz} />
       <section className="card p-4">
         <Heatmap perDay={perDay} tz={tz} />
       </section>
       <section className="card p-4">
         <WeeklyChart perWeek={perWeek} thisWeek={thisWeek} />
-        <p className="mt-3 text-xs text-stone-500">
-          {weekRows.length} session{weekRows.length === 1 ? '' : 's'} this week
-        </p>
       </section>
-      {!filters.typeId && byType.size > 1 && (
-        <section className="card p-4">
-          <h3 className="mb-2 text-sm font-semibold">All-time by type</h3>
-          <ul className="space-y-1.5">
-            {[...byType.entries()]
-              .sort((a, b) => b[1] - a[1])
-              .map(([id, secs]) => (
-                <li key={id} className="flex justify-between text-sm">
-                  <span>
-                    {byId.get(id)?.emoji} {byId.get(id)?.name}
-                  </span>
-                  <span className="font-medium tabular-nums">{formatDuration(secs)}</span>
-                </li>
-              ))}
-          </ul>
-        </section>
-      )}
+      <BestsCard rows={filtered} tz={tz} />
+      <RhythmCard rows={filtered} tz={tz} />
+      {!filters.typeId && <TypeBreakdownCard rows={filtered} onPick={(typeId) => setFilters({ ...filters, typeId, tagId: null })} />}
+      {!filters.tagId && <TopTagsCard rows={filtered} onPick={(typeId, tagId) => setFilters({ ...filters, typeId, tagId })} />}
     </>
   )
 }

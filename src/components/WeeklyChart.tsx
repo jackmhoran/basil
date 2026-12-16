@@ -13,6 +13,7 @@ export function WeeklyChart({ perWeek, thisWeek, weeks = 12 }: { perWeek: Map<st
   )
   const [selected, setSelected] = useState<string>(thisWeek)
   const max = Math.max(3600, ...data.map((d) => d.seconds))
+  const avg = data.reduce((a, d) => a + d.seconds, 0) / data.length
   const sel = data.find((d) => d.key === selected) ?? data[data.length - 1]
   const fmtWeek = (k: string) => new Date(k + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
@@ -21,10 +22,16 @@ export function WeeklyChart({ perWeek, thisWeek, weeks = 12 }: { perWeek: Map<st
       <div className="mb-3 text-sm">
         <span className="text-stone-500">{sel.key === thisWeek ? 'This week' : `Week of ${fmtWeek(sel.key)}`}</span>
         <div className="text-2xl font-bold tabular-nums">{sel.seconds ? formatDuration(sel.seconds) : '0m'}</div>
+        <div className="text-[11px] text-stone-400">Tap a bar to see that week</div>
       </div>
       <div className="relative flex h-32 items-end gap-[2px] border-b border-stone-300">
         <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-stone-200" />
         <span className="pointer-events-none absolute -top-2 right-0 bg-white pl-1 text-[10px] text-stone-400">{formatDuration(max)}</span>
+        {avg > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-stone-500" style={{ bottom: `${(avg / max) * 100}%` }}>
+            <span className="absolute -top-2 left-0 rounded bg-white/90 px-1 text-[10px] font-medium text-stone-600">avg {formatDuration(Math.round(avg / 60) * 60 || 60)}</span>
+          </div>
+        )}
         {data.map((d) => (
           <button
             key={d.key}
