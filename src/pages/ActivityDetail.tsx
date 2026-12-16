@@ -1,6 +1,6 @@
 import { TypeLabel } from '../components/brand'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calendar, Clock, Lock, MoreHorizontal, Pencil, SearchX, Send, Trash2 } from 'lucide-react'
+import { Calendar, Clock, Lock, MessageCircle, MoreHorizontal, Pencil, SearchX, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MediaFull } from '../components/Media'
@@ -193,23 +193,37 @@ function Stat({ label, value, icon }: { label: string; value: React.ReactNode; i
   )
 }
 
+/** Snap + comment actions, with who snapped alongside. */
 function Snappers({ a }: { a: Activity }) {
   const q = useQuery({ queryKey: ['snappers', a.id], queryFn: () => fetchSnappers(a.id) })
   const people = q.data ?? []
+  const commentCount = a.comments[0]?.count ?? 0
   return (
-    <div className="mx-4 mt-4 flex items-center gap-3 rounded-full bg-surface py-1 pr-4 pl-1 shadow-card">
-      <SnapButton activity={a} />
-      <div className="flex -space-x-2">
-        {people.slice(0, 8).map((p) => (
-          <div key={p.id} className="rounded-full ring-2 ring-surface">
-            <Avatar profile={p} size={26} link />
-          </div>
-        ))}
-      </div>
+    <div className="mx-4 mt-4 flex items-center gap-2">
+      <SnapButton activity={a} onPage />
+      <button
+        type="button"
+        onClick={() => {
+          document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })
+          document.querySelector<HTMLTextAreaElement>('#comments textarea')?.focus({ preventScroll: true })
+        }}
+        className="flex h-9 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium text-stone-700 shadow-card transition active:scale-95"
+      >
+        <MessageCircle className="h-4 w-4" /> {commentCount > 0 ? commentCount : 'Comment'}
+      </button>
       {people.length > 0 && (
-        <span className="truncate text-xs text-stone-500">
-          {people.length === 1 ? `${displayName(people[0])} snapped` : `${displayName(people[0])} + ${people.length - 1} snapped`}
-        </span>
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <div className="flex shrink-0 -space-x-2">
+            {people.slice(0, 3).map((p) => (
+              <div key={p.id} className="rounded-full ring-2 ring-paper">
+                <Avatar profile={p} size={24} link />
+              </div>
+            ))}
+          </div>
+          <span className="truncate text-xs text-stone-500">
+            {people.length === 1 ? `${displayName(people[0])} snapped` : `${displayName(people[0])} +${people.length - 1}`}
+          </span>
+        </div>
       )}
     </div>
   )
