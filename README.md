@@ -57,3 +57,7 @@ src/pages/             Feed, Record, ActivityForm (new/edit), ActivityDetail, Pr
 ## Design
 
 Colors, type, shapes and components are documented in [BRAND.md](BRAND.md); the tokens live in `src/index.css`.
+
+## Testing
+
+Three permanent test accounts (`test_sam`, `test_riley`, `test_alex`, emails `basil-test-a/b/c@example.com`) live in the hosted project. Their logins are in the git-ignored `.test-accounts.local`. Any account whose email matches `basil-test-%@example.com` is flagged `profiles.is_test` at sign-up. Real people and test accounts can't see, search or follow each other, so testing never touches real users. Reuse these accounts rather than creating and deleting new ones.
