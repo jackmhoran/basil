@@ -3,6 +3,8 @@ import clsx from 'clsx'
 import { Camera, Lock, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AvatarCropper } from '../components/AvatarCropper'
+import { BackButton } from '../components/BackButton'
 import { Avatar, ErrorNote, Spinner } from '../components/ui'
 import { deleteAccount, updateProfile, usernameAvailable } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
@@ -20,7 +22,8 @@ export function Settings() {
   const [username, setUsername] = useState(me.username)
   const [privBusy, setPrivBusy] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [cropFile, setCropFile] = useState<File | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [pw, setPw] = useState('')
   const [pwMsg, setPwMsg] = useState<string | null>(null)
@@ -31,20 +34,20 @@ export function Settings() {
     void qc.invalidateQueries({ queryKey: ['activities'] })
   }
 
-  async function onAvatar(file: File | undefined) {
-    if (!file) return
-    setBusy(true)
+  async function onAvatar(blob: Blob) {
+    setCropFile(null)
+    setAvatarBusy(true)
     setError(null)
     try {
       const old = me.avatar_path
-      const path = await uploadAvatar(me.id, file)
+      const path = await uploadAvatar(me.id, blob)
       await updateProfile(me.id, { avatar_path: path })
       if (old) await supabase.storage.from('avatars').remove([old])
       await refresh()
     } catch (e) {
       setError(e)
     } finally {
-      setBusy(false)
+      setAvatarBusy(false)
     }
   }
 
@@ -60,11 +63,9 @@ export function Settings() {
       }
       await updateProfile(me.id, { display_name: name.trim(), bio: bio.trim(), timezone: localTimezone(), username: u })
       await refresh()
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
+      nav(`/u/${u}`)
     } catch (e) {
       setError(e)
-    } finally {
       setBusy(false)
     }
   }
@@ -108,14 +109,26 @@ export function Settings() {
   return (
     <div className="space-y-8 p-4">
       <form onSubmit={save} className="space-y-4">
+        <BackButton fallback={`/u/${me.username}`} />
         <h1 className="text-[28px] leading-tight font-semibold">Edit profile</h1>
         <label className="relative mx-auto block w-fit cursor-pointer">
           <Avatar profile={me} size={96} />
           <span className="absolute right-0 bottom-0 rounded-full bg-ink p-2 text-paper ring-4 ring-paper">
-            {busy ? <Spinner className="h-4 w-4 text-white" /> : <Camera className="h-4 w-4" />}
+            {avatarBusy ? <Spinner className="h-4 w-4 text-white" /> : <Camera className="h-4 w-4" />}
           </span>
-          <input type="file" accept="image/*" className="hidden" onChange={(e) => onAvatar(e.target.files?.[0])} />
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            disabled={avatarBusy}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = '' // so picking the same file again still fires onChange
+              if (file) setCropFile(file)
+            }}
+          />
         </label>
+        {cropFile && <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={onAvatar} />}
         <div>
           <label className="label" htmlFor="name">Name</label>
           <input id="name" className="input" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} />
@@ -141,8 +154,8 @@ export function Settings() {
           <p className="mt-1 text-right text-xs text-stone-400">{bio.length}/300</p>
         </div>
         <ErrorNote error={error} />
-        <button className="btn-primary w-full" disabled={busy}>
-          {saved ? 'Saved ✓' : 'Save'}
+        <button className="btn-primary w-full" disabled={busy || avatarBusy}>
+          {busy ? <Spinner className="h-4 w-4 text-white" /> : 'Save'}
         </button>
       </form>
 

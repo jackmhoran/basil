@@ -4,6 +4,7 @@ import { Calendar, Clock, Lock, MoreHorizontal, Pencil, SearchX, Send, Trash2 } 
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MediaFull } from '../components/Media'
+import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { useFollowStatus } from '../lib/follows'
 import { ShareButton } from '../components/Share'
@@ -31,8 +32,9 @@ function Hidden({ id }: { id: string }) {
   if (!owner.data) return <Empty icon={<SearchX className="h-7 w-7" />} title="Session not found">It may have been deleted.</Empty>
   const p = owner.data
   return (
-    <div className="px-3 pt-4">
-      <div className="card flex flex-col items-center px-6 py-10 text-center">
+    <div className="px-3 pt-2">
+      <BackButton />
+      <div className="card mt-2 flex flex-col items-center px-6 py-10 text-center">
         <Avatar profile={p} size={64} link />
         <Link to={`/u/${p.username}`} className="mt-3 text-lg font-semibold">
           {displayName(p)}
@@ -74,7 +76,10 @@ function Detail({ a }: { a: Activity }) {
 
   return (
     <div>
-      <div className="flex items-center gap-3 px-4 pt-4">
+      <div className="px-4 pt-2">
+        <BackButton />
+      </div>
+      <div className="flex items-center gap-3 px-4 pt-2">
         <Avatar profile={a.profile} link size={44} />
         <div className="min-w-0 flex-1">
           <Link to={`/u/${a.profile.username}`} className="block truncate font-semibold">

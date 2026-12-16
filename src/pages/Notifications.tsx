@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Bell, Check, MessageCircle, UserPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { invalidateFollows, useFollowStatus } from '../lib/follows'
 import { SnapIcon } from '../components/Snap'
@@ -74,7 +75,9 @@ function Row({ n, unread }: { n: AppNotification; unread: boolean }) {
   const who = <span className="font-semibold">{displayName(n.actor)}</span>
   const title = n.activity?.title || 'Untitled session'
   const to = n.activity && (n.kind === 'snap' || n.kind === 'comment') ? `/a/${n.activity.id}` : `/u/${n.actor.username}`
-  const showFollowBack = n.kind === 'follow' && followStatus === 'none'
+  // Keep the button after tapping so it reads "Requested" (or Following, for public accounts) instead of vanishing.
+  const [tapped, setTapped] = useState(false)
+  const showFollowBack = n.kind === 'follow' && (followStatus === 'none' || followStatus === 'pending' || (tapped && followStatus === 'accepted'))
   return (
     <li className={clsx('relative', unread && 'bg-basil-50/60')}>
       <Link to={to} className={clsx('flex items-start gap-3 px-4 py-3.5', showFollowBack && 'pr-32')}>
@@ -99,7 +102,9 @@ function Row({ n, unread }: { n: AppNotification; unread: boolean }) {
       </Link>
       {showFollowBack && (
         <span className="absolute top-1/2 right-4 -translate-y-1/2">
-          <FollowButton profile={n.actor} followBack />
+          <span onClickCapture={() => setTapped(true)}>
+            <FollowButton profile={n.actor} followBack />
+          </span>
         </span>
       )}
     </li>
@@ -137,7 +142,8 @@ export function Notifications() {
 
   return (
     <div className="px-3 pt-1 pb-4">
-      <h1 className="px-1 pb-3 text-[26px] font-semibold">Notifications</h1>
+      <BackButton />
+      <h1 className="mt-1 px-1 pb-3 text-[26px] font-semibold">Notifications</h1>
       <ErrorNote error={list.error} />
       {!items.length && !list.error && (
         <Empty icon={<Bell className="h-7 w-7" />} title="All quiet">

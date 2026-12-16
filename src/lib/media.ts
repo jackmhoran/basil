@@ -91,7 +91,9 @@ export async function uploadActivityFile(userId: string, activityId: string, fil
   return { path, mime, kind }
 }
 
-export async function uploadAvatar(userId: string, file: File) {
+/** Accepts a File or a Blob (e.g. a cropped JPEG from AvatarCropper). */
+export async function uploadAvatar(userId: string, input: File | Blob) {
+  const file = input instanceof File ? input : new File([input], 'avatar.jpg', { type: input.type || 'image/jpeg' })
   const body = await compressImage(file, 512, 0.85)
   const path = `${userId}/${crypto.randomUUID()}.${extFor(body.type || file.type, file.name)}`
   const { error } = await supabase.storage.from('avatars').upload(path, body, { contentType: body.type || file.type })

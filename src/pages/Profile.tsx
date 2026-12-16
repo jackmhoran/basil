@@ -9,6 +9,7 @@ import { Gallery } from '../components/Gallery'
 import { Heatmap } from '../components/Heatmap'
 import { BestTiles, PeriodHero, RhythmCard, TopTagsCard, TypeBreakdownCard } from '../components/ProgressStats'
 import { WeeklyChart } from '../components/WeeklyChart'
+import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { useFollowStatus } from '../lib/follows'
 import { ShareButton } from '../components/Share'
@@ -131,6 +132,7 @@ function Header({ profile, isMe, locked = false }: { profile: P; isMe: boolean; 
 
   return (
     <div className="px-4 pt-2 pb-1">
+      {!isMe && <BackButton className="mb-1" />}
       <div className="flex items-center gap-3">
         <Avatar profile={profile} size={48} />
         <div className="min-w-0 flex-1">

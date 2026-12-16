@@ -10,6 +10,7 @@ import { Empty, ErrorNote, PageSpinner, Spinner } from '../components/ui'
 
 const VideoEditor = lazy(() => import('../components/VideoEditor').then((m) => ({ default: m.VideoEditor })))
 import { addMediaRows, createActivity, fetchActivity, removeMedia, updateActivity, type ActivityInput } from '../lib/api'
+import { BackButton } from '../components/BackButton'
 import { useMe } from '../lib/auth'
 import { kindOf, LIMITS, uploadActivityFile, validateFile } from '../lib/media'
 import { useTypes } from '../lib/queries'
@@ -187,7 +188,10 @@ function ActivityForm({
           <VideoEditor key={`${videoQueue[0].name}-${videoQueue.length}`} file={videoQueue[0]} onDone={finishVideo} onCancel={() => finishVideo(null)} />
         </Suspense>
       )}
-      <h1 className="text-[28px] leading-tight font-semibold">{existing ? 'Edit activity' : fromTimer ? 'Nice session! Post it' : 'Log a session'}</h1>
+      <div>
+        <BackButton fallback={existing ? `/a/${existing.id}` : fromTimer ? '/record' : '/'} label={fromTimer ? 'Timer' : 'Back'} />
+        <h1 className="mt-1 text-[28px] leading-tight font-semibold">{existing ? 'Edit activity' : fromTimer ? 'Nice session! Post it' : 'Log a session'}</h1>
+      </div>
 
       <div>
         <label className="label">Type</label>
