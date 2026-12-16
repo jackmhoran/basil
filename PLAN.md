@@ -17,7 +17,7 @@ There's no custom server: the browser talks to Supabase directly, and Postgres r
 **Limits we design around (Supabase Free):** 500 MB database, 1 GB file storage, 5 GB egress (data served) a month, and the project pauses after 7 days of inactivity. Uploads are capped on the device:
 - **Images:** resized to at most 2048 px WebP before upload (usually under 500 KB).
 - **Audio:** 10 MB or less.
-- **Video:** 25 MB or less.
+- **Video:** trimmed (up to 90 s), optionally cropped, then re-encoded on the phone to 720p H.264 at about 2.5 Mbps (a 20 s clip comes out around 6 MB). The upload must still be under 25 MB.
 - **Per post:** at most 6 files.
 
 **Upgrade path:**

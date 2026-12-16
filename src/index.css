@@ -53,3 +53,38 @@ body {
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Two stacked range inputs acting as one start/end trim slider: only the thumbs take input. */
+@utility range-dual {
+  @apply pointer-events-none absolute inset-0 h-11 w-full appearance-none bg-transparent;
+  &::-webkit-slider-runnable-track {
+    background: transparent;
+    height: 2.75rem;
+  }
+  &::-moz-range-track {
+    background: transparent;
+  }
+  &::-webkit-slider-thumb {
+    pointer-events: auto;
+    appearance: none;
+    width: 14px;
+    height: 2.75rem;
+    border-radius: 6px;
+    background: white;
+    box-shadow: 0 0 0 2px var(--color-basil-500);
+    cursor: ew-resize;
+  }
+  &::-moz-range-thumb {
+    pointer-events: auto;
+    width: 14px;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 6px;
+    background: white;
+    box-shadow: 0 0 0 2px var(--color-basil-500);
+    cursor: ew-resize;
+  }
+  &:disabled::-webkit-slider-thumb {
+    opacity: 0.4;
+  }
+}

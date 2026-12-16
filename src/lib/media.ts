@@ -5,9 +5,15 @@ export const LIMITS = {
   maxFiles: 6,
   imageSourceBytes: 15 * 1024 * 1024,
   audioBytes: 10 * 1024 * 1024,
+  /** Uploaded video cap (= media bucket limit). Videos are compressed on-device first; see lib/video.ts. */
   videoBytes: 25 * 1024 * 1024,
+  /** Largest video we'll try to open in the editor. Read in chunks, so this is about patience, not memory. */
+  videoSourceBytes: 2 * 1024 * 1024 * 1024,
   imageMaxPx: 2048,
 }
+
+/** Keep in sync with VIDEO_LIMITS.maxClipSeconds in lib/video.ts. */
+export const VIDEO_MAX_SECONDS = 90
 
 export function avatarUrl(path: string | null | undefined): string | null {
   if (!path) return null
@@ -28,7 +34,7 @@ export function validateFile(file: File): string | null {
   if (!kind) return `${file.name}: only images, video and audio are supported`
   if (kind === 'image' && file.size > LIMITS.imageSourceBytes) return `${file.name} is over ${mb(LIMITS.imageSourceBytes)}`
   if (kind === 'audio' && file.size > LIMITS.audioBytes) return `${file.name}: audio must be under ${mb(LIMITS.audioBytes)}`
-  if (kind === 'video' && file.size > LIMITS.videoBytes) return `${file.name}: video must be under ${mb(LIMITS.videoBytes)}`
+  if (kind === 'video' && file.size > LIMITS.videoSourceBytes) return `${file.name} is over ${mb(LIMITS.videoSourceBytes)}`
   return null
 }
 
@@ -77,6 +83,7 @@ function extFor(mime: string, fallbackName: string): string {
 export async function uploadActivityFile(userId: string, activityId: string, file: File) {
   const kind = kindOf(file)!
   const body: Blob = kind === 'image' ? await compressImage(file) : file
+  if (kind === 'video' && body.size > LIMITS.videoBytes) throw new Error(`${file.name} is still over 25 MB. Trim it shorter and try again.`)
   const mime = body.type || file.type
   const path = `${userId}/${activityId}/${crypto.randomUUID()}.${extFor(mime, file.name)}`
   const { error } = await supabase.storage.from('media').upload(path, body, { contentType: mime, cacheControl: '31536000' })

@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Globe, ImagePlus, Lock, Music, Video, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { MediaTile } from '../components/Media'
 import { TagPicker } from '../components/TagPicker'
 import { Empty, ErrorNote, PageSpinner, Spinner } from '../components/ui'
+
+const VideoEditor = lazy(() => import('../components/VideoEditor').then((m) => ({ default: m.VideoEditor })))
 import { addMediaRows, createActivity, fetchActivity, removeMedia, updateActivity, type ActivityInput } from '../lib/api'
 import { useMe } from '../lib/auth'
-import { kindOf, LIMITS, uploadActivityFile, validateFile } from '../lib/media'
+import { kindOf, LIMITS, uploadActivityFile, validateFile, VIDEO_MAX_SECONDS } from '../lib/media'
 import { useTypes } from '../lib/queries'
 import { defaultTitle, toLocalInput } from '../lib/time'
 import { timer } from '../lib/timer'
@@ -95,12 +97,13 @@ function ActivityForm({
   const [visibility, setVisibility] = useState<Visibility>(initial.visibility)
   const [keptMedia, setKeptMedia] = useState<Media[]>(existing?.media ?? [])
   const [files, setFiles] = useState<NewFile[]>([])
+  const [videoQueue, setVideoQueue] = useState<File[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
 
   const typeName = byId.get(typeId)?.name ?? 'Creative'
   const placeholderTitle = defaultTitle(new Date(startedAt), typeName)
-  const total = keptMedia.length + files.length
+  const total = keptMedia.length + files.length + videoQueue.length
 
   function addFiles(list: FileList | null) {
     if (!list) return
@@ -115,8 +118,17 @@ function ActivityForm({
       if (err) errs.push(err)
       else next.push({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) })
     }
-    setFiles((f) => [...f, ...next])
+    // Videos go through the trim/crop/compress editor first, one at a time.
+    const videos = next.filter((n) => kindOf(n.file) === 'video')
+    videos.forEach((v) => URL.revokeObjectURL(v.preview))
+    setVideoQueue((q) => [...q, ...videos.map((v) => v.file)])
+    setFiles((f) => [...f, ...next.filter((n) => kindOf(n.file) !== 'video')])
     setError(errs.length ? errs.join('\n') : null)
+  }
+
+  function finishVideo(out: File | null) {
+    if (out) setFiles((f) => [...f, { id: crypto.randomUUID(), file: out, preview: URL.createObjectURL(out) }])
+    setVideoQueue((q) => q.slice(1))
   }
 
   async function submit(e: React.FormEvent) {
@@ -168,6 +180,11 @@ function ActivityForm({
 
   return (
     <form onSubmit={submit} className="space-y-5 p-4">
+      {videoQueue[0] && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950"><Spinner className="h-8 w-8 text-white" /></div>}>
+          <VideoEditor key={`${videoQueue[0].name}-${videoQueue.length}`} file={videoQueue[0]} onDone={finishVideo} onCancel={() => finishVideo(null)} />
+        </Suspense>
+      )}
       <h1 className="text-2xl font-bold">{existing ? 'Edit activity' : fromTimer ? 'Nice session! Post it' : 'Log a session'}</h1>
 
       <div>
@@ -265,7 +282,7 @@ function ActivityForm({
             </label>
           )}
         </div>
-        <p className="mt-1 text-xs text-stone-400">Photos, video (≤25 MB) or audio (≤10 MB). Up to {LIMITS.maxFiles}.</p>
+        <p className="mt-1 text-xs text-stone-400">Photos, video (trimmed to {VIDEO_MAX_SECONDS}s and compressed on your phone) or audio (≤10 MB). Up to {LIMITS.maxFiles}.</p>
       </div>
 
       <div>
@@ -299,7 +316,7 @@ function ActivityForm({
         <button type="button" className="btn-secondary flex-1" onClick={() => nav(-1)} disabled={!!busy}>
           Cancel
         </button>
-        <button className="btn-primary flex-[2]" disabled={!!busy}>
+        <button className="btn-primary flex-[2]" disabled={!!busy || videoQueue.length > 0}>
           {busy ? (
             <>
               <Spinner className="h-4 w-4 text-white" /> {busy}

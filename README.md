@@ -42,7 +42,7 @@ On a phone, open the site and choose **Share → Add to Home Screen**. It opens 
 - Storage is capped at **1 GB** and egress (data served) at **5 GB a month**. The app enforces these limits before upload:
   - **Images:** converted to WebP at no more than 2048 px.
   - **Audio:** 10 MB or less.
-  - **Video:** 25 MB or less.
+  - **Video:** trimmed (up to 90 s), optionally cropped, then re-encoded on the phone to 720p H.264 at about 2.5 Mbps (a 20 s clip comes out around 6 MB). The upload must still be under 25 MB.
   - **Per post:** at most 6 files.
 - When media grows, move it to Cloudflare R2 (10 GB free, no egress fees). Supabase Pro costs $25/mo.
 

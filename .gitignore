@@ -25,3 +25,6 @@ dist-ssr
 
 # Cloudflare
 .wrangler
+
+# local test fixtures
+public/__test
