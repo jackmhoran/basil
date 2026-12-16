@@ -59,19 +59,14 @@ function ProfileView({ profile }: { profile: P }) {
     <div>
       <Header profile={profile} isMe={profile.id === me.id} streaks={streaks} totalSeconds={(stats.data ?? []).reduce((s, r) => s + r.duration_seconds, 0)} />
 
-      <div className="sticky top-14 z-10 flex border-b border-stone-200 bg-stone-50/95 backdrop-blur">
-        {(['progress', 'activities', 'gallery'] as const).map((v) => (
-          <button
-            key={v}
-            onClick={() => setView(v)}
-            className={clsx(
-              'flex-1 border-b-2 py-3 text-sm font-semibold capitalize',
-              view === v ? 'border-basil-600 text-basil-700' : 'border-transparent text-stone-500',
-            )}
-          >
-            {v}
-          </button>
-        ))}
+      <div className="sticky top-14 z-10 bg-paper/80 px-4 py-2 backdrop-blur-xl">
+        <div className="seg">
+          {(['progress', 'activities', 'gallery'] as const).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={clsx(view === v ? 'seg-on' : 'seg-item', 'capitalize')}>
+              {v}
+            </button>
+          ))}
+        </div>
       </div>
 
       {view === 'progress' && (
@@ -118,55 +113,56 @@ function Header({
     }
   }
 
+  const total = totalSeconds < 3600 ? `${Math.floor(totalSeconds / 60)}m` : `${Math.floor(totalSeconds / 3600)}h`
   return (
-    <div className="bg-white px-4 pt-5 pb-4">
-      <div className="flex items-start gap-4">
-        <Avatar profile={profile} size={76} />
+    <div className="px-4 pt-4 pb-2">
+      <div className="flex items-center gap-4">
+        <div className="rounded-full bg-surface p-1 shadow-card">
+          <Avatar profile={profile} size={72} />
+        </div>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-bold">{profile.display_name || profile.username}</h1>
+          <h1 className="truncate text-[26px] leading-tight font-semibold">{profile.display_name || profile.username}</h1>
           <p className="text-sm text-stone-500">@{profile.username}</p>
-          <div className="mt-2 flex gap-4 text-sm">
+          <div className="mt-1.5 flex gap-4 text-sm">
             <span>
-              <b>{counts.data?.followers ?? '–'}</b> <span className="text-stone-500">followers</span>
+              <b className="font-semibold tabular-nums">{counts.data?.followers ?? '–'}</b> <span className="text-stone-500">followers</span>
             </span>
             <span>
-              <b>{counts.data?.following ?? '–'}</b> <span className="text-stone-500">following</span>
+              <b className="font-semibold tabular-nums">{counts.data?.following ?? '–'}</b> <span className="text-stone-500">following</span>
             </span>
           </div>
         </div>
         {isMe ? (
-          <Link to="/settings" className="btn-secondary px-3 py-2" aria-label="Edit profile">
-            <Settings className="h-4 w-4" />
+          <Link to="/settings" className="icon-btn bg-surface shadow-card" aria-label="Edit profile">
+            <Settings className="h-[18px] w-[18px]" />
           </Link>
         ) : (
-          <button onClick={toggleFollow} disabled={busy || following.isPending} className={isFollowing ? 'btn-secondary' : 'btn-primary'}>
+          <button onClick={toggleFollow} disabled={busy || following.isPending} className={clsx(isFollowing ? 'btn-secondary' : 'btn-primary', 'btn-sm')}>
             {isFollowing ? 'Following' : 'Follow'}
           </button>
         )}
       </div>
-      {profile.bio && <p className="mt-3 text-sm whitespace-pre-line text-stone-700">{profile.bio}</p>}
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <StreakTile label="Day streak" value={streaks.daily} hot={streaks.activeToday} />
-        <StreakTile label="Week streak" value={streaks.weekly} hot={streaks.activeThisWeek} />
-        <div className="rounded-xl bg-stone-50 p-2.5 ring-1 ring-stone-200">
-          <div className="text-lg font-bold tabular-nums">
-            {totalSeconds < 3600 ? `${Math.floor(totalSeconds / 60)}m` : `${Math.floor(totalSeconds / 3600)}h`}
-          </div>
-          <div className="text-[11px] text-stone-500">All-time</div>
+      {profile.bio && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-stone-700">{profile.bio}</p>}
+      <div className="card mt-4 grid grid-cols-3 divide-x divide-stone-200/70 py-3">
+        <StreakStat label="Day streak" value={streaks.daily} hot={streaks.activeToday} />
+        <StreakStat label="Week streak" value={streaks.weekly} hot={streaks.activeThisWeek} />
+        <div className="px-4">
+          <div className="display text-[28px] leading-none">{total}</div>
+          <div className="mt-1 text-xs text-stone-500">All-time</div>
         </div>
       </div>
     </div>
   )
 }
 
-function StreakTile({ label, value, hot }: { label: string; value: number; hot: boolean }) {
+function StreakStat({ label, value, hot }: { label: string; value: number; hot: boolean }) {
   return (
-    <div className={clsx('rounded-xl p-2.5 ring-1', value > 0 ? 'bg-basil-50 ring-basil-200' : 'bg-stone-50 ring-stone-200')}>
-      <div className="flex items-center gap-1 text-lg font-bold tabular-nums">
-        <Flame className={clsx('h-4 w-4', value > 0 ? (hot ? 'fill-orange-400 text-orange-500' : 'text-orange-400') : 'text-stone-300')} />
-        {value}
+    <div className="px-4">
+      <div className="flex items-center gap-1">
+        <span className="display text-[28px] leading-none">{value}</span>
+        <Flame className={clsx('h-5 w-5', value > 0 ? (hot ? 'fill-ember-400 text-ember-500' : 'text-ember-400') : 'text-stone-300')} />
       </div>
-      <div className="text-[11px] text-stone-500">{label}</div>
+      <div className="mt-1 text-xs text-stone-500">{label}</div>
     </div>
   )
 }

@@ -51,7 +51,7 @@ export function TagPicker({ typeId, value, onChange }: { typeId: string; value: 
       </div>
       <div className="mt-2 flex gap-2">
         <input
-          className="input py-1.5 text-sm"
+          className="input py-2 text-sm"
           placeholder="New tag"
           value={draft}
           maxLength={30}
@@ -63,7 +63,7 @@ export function TagPicker({ typeId, value, onChange }: { typeId: string; value: 
             }
           }}
         />
-        <button type="button" className="btn-secondary px-3 py-1.5" onClick={add} disabled={busy || !draft.trim()}>
+        <button type="button" className="btn-secondary h-10 w-10 shrink-0 px-0" aria-label="Add tag" onClick={add} disabled={busy || !draft.trim()}>
           <Plus className="h-4 w-4" />
         </button>
       </div>

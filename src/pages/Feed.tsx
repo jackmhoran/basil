@@ -13,16 +13,16 @@ export function Feed() {
   const list = useActivityList(['feed', me.id], { userIds }, !!userIds)
 
   return (
-    <div className="space-y-3 p-3">
+    <div className="space-y-4 p-4 pt-2">
       {(following.isPending || list.isPending) && <PageSpinner />}
       <ErrorNote error={following.error ?? list.error} />
       {list.isSuccess && list.items.length === 0 && (
         <Empty icon="🌱" title="Your feed is empty">
-          <Link to="/record" className="font-semibold text-basil-700">
+          <Link to="/record" className="font-semibold text-ink underline decoration-basil-400 decoration-2 underline-offset-4">
             Record a session
           </Link>{' '}
           or{' '}
-          <Link to="/people" className="font-semibold text-basil-700">
+          <Link to="/people" className="font-semibold text-ink underline decoration-basil-400 decoration-2 underline-offset-4">
             follow some people
           </Link>
           .

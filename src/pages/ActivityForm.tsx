@@ -180,13 +180,13 @@ function ActivityForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5 p-4">
+    <form onSubmit={submit} className="space-y-6 p-4">
       {videoQueue[0] && (
         <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950"><Spinner className="h-8 w-8 text-white" /></div>}>
           <VideoEditor key={`${videoQueue[0].name}-${videoQueue.length}`} file={videoQueue[0]} onDone={finishVideo} onCancel={() => finishVideo(null)} />
         </Suspense>
       )}
-      <h1 className="text-2xl font-bold">{existing ? 'Edit activity' : fromTimer ? 'Nice session! Post it' : 'Log a session'}</h1>
+      <h1 className="text-[28px] leading-tight font-semibold">{existing ? 'Edit activity' : fromTimer ? 'Nice session! Post it' : 'Log a session'}</h1>
 
       <div>
         <label className="label">Type</label>
@@ -199,7 +199,7 @@ function ActivityForm({
                 if (t.id !== typeId) setTagIds([])
                 setTypeId(t.id)
               }}
-              className={clsx('chip', typeId === t.id ? 'border-basil-600 bg-basil-600 text-white' : 'border-stone-300 bg-white')}
+              className={typeId === t.id ? 'chip-on' : 'chip-off'}
             >
               {t.emoji} {t.name}
             </button>
@@ -248,7 +248,7 @@ function ActivityForm({
         <label className="label">Media</label>
         <div className="grid grid-cols-3 gap-2">
           {keptMedia.map((m) => (
-            <div key={m.id} className="relative aspect-square overflow-hidden rounded-xl bg-stone-200">
+            <div key={m.id} className="relative aspect-square overflow-hidden rounded-tile bg-stone-200">
               <MediaTile media={m} className="h-full w-full" />
               <RemoveBtn onClick={() => setKeptMedia((k) => k.filter((x) => x.id !== m.id))} />
             </div>
@@ -256,7 +256,7 @@ function ActivityForm({
           {files.map((f) => {
             const kind = kindOf(f.file)
             return (
-              <div key={f.id} className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-stone-200">
+              <div key={f.id} className="relative flex aspect-square items-center justify-center overflow-hidden rounded-tile bg-stone-200">
                 {kind === 'image' && <img src={f.preview} className="h-full w-full object-cover" alt="" />}
                 {kind === 'video' && <VideoThumb src={f.preview} poster={f.poster} />}
                 {kind === 'audio' && (
@@ -276,7 +276,7 @@ function ActivityForm({
             )
           })}
           {total < LIMITS.maxFiles && (
-            <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-stone-300 text-xs text-stone-500">
+            <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-tile border-2 border-dashed border-stone-300 text-xs font-medium text-stone-500 transition hover:border-basil-400 hover:text-basil-700">
               <ImagePlus className="h-6 w-6" />
               Add
               <input type="file" multiple accept="image/*,video/*,audio/*" className="hidden" onChange={(e) => (addFiles(e.target.files), (e.target.value = ''))} />
@@ -299,12 +299,15 @@ function ActivityForm({
               key={v}
               type="button"
               onClick={() => setVisibility(v)}
-              className={clsx('flex items-start gap-2 rounded-xl border p-3 text-left', visibility === v ? 'border-basil-600 bg-basil-50' : 'border-stone-300 bg-white')}
+              className={clsx(
+                'flex items-start gap-2.5 rounded-tile p-3.5 text-left transition',
+                visibility === v ? 'bg-ink text-paper shadow-float' : 'bg-surface shadow-[inset_0_0_0_1px_var(--color-line)]',
+              )}
             >
-              <Icon className={clsx('mt-0.5 h-4 w-4', visibility === v ? 'text-basil-700' : 'text-stone-400')} />
+              <Icon className={clsx('mt-0.5 h-4 w-4', visibility === v ? 'text-basil-300' : 'text-stone-400')} />
               <span>
                 <span className="block text-sm font-semibold">{label}</span>
-                <span className="block text-xs text-stone-500">{sub}</span>
+                <span className={clsx('block text-xs', visibility === v ? 'text-stone-300' : 'text-stone-500')}>{sub}</span>
               </span>
             </button>
           ))}

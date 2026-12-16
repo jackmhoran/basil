@@ -19,10 +19,10 @@ export function PageSpinner() {
 
 export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
-      {icon && <div className="mb-3 text-4xl">{icon}</div>}
-      <p className="font-semibold text-stone-800">{title}</p>
-      {children && <div className="mt-1 text-sm text-stone-500">{children}</div>}
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+      {icon && <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface text-3xl shadow-card">{icon}</div>}
+      <p className="font-display text-xl font-semibold tracking-tight">{title}</p>
+      {children && <div className="mt-1.5 max-w-xs text-sm text-stone-500">{children}</div>}
     </div>
   )
 }
@@ -34,7 +34,7 @@ export function Avatar({ profile, size = 40, link = false }: { profile: ProfileL
     <img src={url} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
     <div
-      className="flex shrink-0 items-center justify-center rounded-full bg-basil-100 font-bold text-basil-800"
+      className="flex shrink-0 items-center justify-center rounded-full bg-basil-100 font-display font-semibold text-basil-800"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {letter}
@@ -49,7 +49,7 @@ export function displayName(p: ProfileLite | null | undefined) {
 
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null
-  return <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error instanceof Error ? error.message : String(error)}</p>
+  return <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error instanceof Error ? error.message : String(error)}</p>
 }
 
 export function LoadMore({ hasNext, loading, onClick }: { hasNext: boolean; loading: boolean; onClick: () => void }) {

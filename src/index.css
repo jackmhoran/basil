@@ -1,49 +1,144 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/geist';
 
+/*
+ * Basil brand tokens. Feel: warm paper, sharp ink, living green.
+ * See BRAND.md for how to use them. Prefer these tokens over raw Tailwind colors.
+ */
 @theme {
-  --color-basil-50: #effcf1;
-  --color-basil-100: #d9f7de;
-  --color-basil-200: #b4eebf;
-  --color-basil-300: #7fe094;
-  --color-basil-400: #46c964;
-  --color-basil-500: #22b04a;
+  /* Neutrals: a warm "paper → ink" scale. Overrides Tailwind's stone so every gray in the app is warm. */
+  --color-stone-50: #fbf9f5;
+  --color-stone-100: #f3efe7;
+  --color-stone-200: #e7e1d6;
+  --color-stone-300: #d4ccbe;
+  --color-stone-400: #a99f8f;
+  --color-stone-500: #7f7668;
+  --color-stone-600: #5f584c;
+  --color-stone-700: #474036;
+  --color-stone-800: #2f2a23;
+  --color-stone-900: #1d1a15;
+  --color-stone-950: #13110d;
+
+  /* Semantic neutrals */
+  --color-paper: #f6f2ea; /* app background */
+  --color-surface: #fffdf9; /* cards, sheets, inputs */
+  --color-ink: #17140f; /* primary text, primary buttons */
+  --color-line: rgb(23 20 15 / 0.08); /* hairlines */
+
+  /* Brand green: things that are alive and yours (recording, your data, success). 600 is the logo color. */
+  --color-basil-50: #edfaf0;
+  --color-basil-100: #d5f4dc;
+  --color-basil-200: #ade8bb;
+  --color-basil-300: #76d58f;
+  --color-basil-400: #3dbd63;
+  --color-basil-500: #1ea34a;
   --color-basil-600: #17913b;
-  --color-basil-700: #157332;
-  --color-basil-800: #165b2c;
-  --color-basil-900: #134b26;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-basil-700: #127331;
+  --color-basil-800: #125b2a;
+  --color-basil-900: #0f4a23;
+  --color-basil-950: #072a13;
+
+  /* Ember: the one warm accent. Streaks and fire only. */
+  --color-ember-50: #fff3ec;
+  --color-ember-100: #ffe1cf;
+  --color-ember-400: #ff8a4c;
+  --color-ember-500: #f56a24;
+  --color-ember-600: #d9520f;
+
+  /* Type */
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Radii: tiles 14, cards 22, controls are pills */
+  --radius-tile: 14px;
+  --radius-card: 22px;
+
+  /* Elevation: warm-tinted, soft. card = resting, float = dock/sheets/pills */
+  --shadow-card: 0 0 0 1px rgb(23 20 15 / 0.05), 0 1px 2px rgb(60 40 20 / 0.04), 0 6px 20px -8px rgb(60 40 20 / 0.1);
+  --shadow-float: 0 0 0 1px rgb(23 20 15 / 0.06), 0 12px 32px -8px rgb(40 25 10 / 0.28);
+  --shadow-glow: 0 10px 30px -6px rgb(23 145 59 / 0.55);
 }
 
 html,
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
+  font-size: 15px;
   -webkit-tap-highlight-color: transparent;
 }
 
+h1,
+h2,
+h3 {
+  @apply font-display tracking-tight;
+}
+
+::selection {
+  @apply bg-basil-200 text-ink;
+}
+
+/* --- Type ------------------------------------------------------------------------------- */
+@utility display {
+  @apply font-display font-semibold tracking-[-0.03em];
+  font-variant-numeric: tabular-nums;
+}
+@utility eyebrow {
+  @apply text-[11px] font-semibold tracking-[0.12em] text-stone-500 uppercase;
+}
+
+/* --- Buttons: pills, 44px tall, press down slightly ---------------------------------------- */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap transition duration-150 ease-out select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
 }
 @utility btn-primary {
+  @apply btn bg-ink text-paper hover:bg-stone-800;
+}
+@utility btn-accent {
   @apply btn bg-basil-600 text-white hover:bg-basil-700;
 }
 @utility btn-secondary {
-  @apply btn border border-stone-300 bg-white text-stone-800 hover:bg-stone-100;
+  @apply btn bg-surface text-ink shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-stone-100;
 }
 @utility btn-ghost {
-  @apply btn text-stone-700 hover:bg-stone-100;
+  @apply btn text-stone-700 hover:bg-stone-900/5;
 }
+@utility btn-sm {
+  @apply h-9 px-4 text-sm;
+}
+@utility icon-btn {
+  @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-stone-700 transition hover:bg-stone-900/5 active:scale-95;
+}
+
+/* --- Inputs ------------------------------------------------------------------------------ */
 @utility input {
-  @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-basil-500 focus:ring-2 focus:ring-basil-200;
+  @apply w-full rounded-2xl bg-surface px-4 py-3 text-base text-ink shadow-[inset_0_0_0_1px_var(--color-line)] transition outline-none placeholder:text-stone-400 focus:shadow-[inset_0_0_0_1.5px_var(--color-basil-500),0_0_0_4px_rgb(30_163_74/0.12)];
 }
 @utility label {
-  @apply mb-1 block text-sm font-medium text-stone-700;
+  @apply mb-1.5 block text-[13px] font-medium text-stone-600;
 }
+
+/* --- Chips: filters and pickers. Selected = ink. --------------------------------------------- */
 @utility chip {
-  @apply inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm whitespace-nowrap transition;
+  @apply inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-[0.97];
 }
+@utility chip-on {
+  @apply chip bg-ink text-paper;
+}
+@utility chip-off {
+  @apply chip bg-surface text-stone-700 shadow-[inset_0_0_0_1px_var(--color-line)];
+}
+@utility tag {
+  @apply inline-flex items-center rounded-full bg-basil-50 px-2.5 py-0.5 text-xs font-medium text-basil-800;
+}
+
+/* --- Surfaces ------------------------------------------------------------------------------ */
 @utility card {
-  @apply rounded-2xl border border-stone-200 bg-white;
+  @apply rounded-card bg-surface shadow-card;
 }
+@utility tile {
+  @apply rounded-tile bg-stone-100;
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -87,4 +182,15 @@ body {
   &:disabled::-webkit-slider-thumb {
     opacity: 0.4;
   }
+}
+
+/* Segmented control: a track with a raised selected option. */
+@utility seg {
+  @apply grid auto-cols-fr grid-flow-col gap-1 rounded-full bg-stone-200/70 p-1;
+}
+@utility seg-item {
+  @apply h-9 rounded-full text-sm font-semibold text-stone-500 transition;
+}
+@utility seg-on {
+  @apply seg-item bg-surface text-ink shadow-card;
 }

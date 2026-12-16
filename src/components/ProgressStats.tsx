@@ -56,13 +56,13 @@ export function PeriodSummaryCard({ rows, tz }: { rows: StatRow[]; tz: string })
 
   return (
     <section className="card p-4">
-      <div className="mb-4 grid grid-cols-4 gap-1 rounded-full bg-stone-100 p-1 text-xs font-semibold">
+      <div className="seg mb-4">
         {PERIODS.map((x) => (
           <button
             key={x.id}
             type="button"
             onClick={() => setPeriod(x.id)}
-            className={clsx('rounded-full py-1.5 transition', period === x.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500')}
+            className={clsx(period === x.id ? 'seg-on' : 'seg-item', 'h-8 text-xs')}
           >
             {x.label}
           </button>
@@ -71,7 +71,7 @@ export function PeriodSummaryCard({ rows, tz }: { rows: StatRow[]; tz: string })
       <div className="flex items-end justify-between gap-2">
         <div>
           <div className="text-xs text-stone-500">{subtitle}</div>
-          <div className="text-3xl font-bold tracking-tight tabular-nums">{s.current.seconds ? formatDuration(s.current.seconds) : '0m'}</div>
+          <div className="display text-[40px] leading-tight">{s.current.seconds ? formatDuration(s.current.seconds) : '0m'}</div>
         </div>
         {s.previous && (
           <div className="pb-1 text-right">
@@ -83,7 +83,7 @@ export function PeriodSummaryCard({ rows, tz }: { rows: StatRow[]; tz: string })
       <div className="mt-4 grid grid-cols-3 divide-x divide-stone-200 border-t border-stone-200 pt-3">
         {stats.map((st) => (
           <div key={st.key} className="px-2 first:pl-0">
-            <div className="text-lg font-bold tabular-nums">{st.fmt(s.current[st.key])}</div>
+            <div className="display text-xl">{st.fmt(s.current[st.key])}</div>
             <div className="text-[11px] text-stone-500">{st.label}</div>
             {s.previous && <Delta now={s.current[st.key]} before={s.previous[st.key]} time={st.time} />}
           </div>
@@ -115,7 +115,7 @@ export function BestsCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
   ]
   return (
     <section className="card p-4">
-      <h3 className="mb-3 text-sm font-semibold">Personal bests</h3>
+      <h3 className="mb-3 text-lg font-semibold">Personal bests</h3>
       <div className="grid grid-cols-2 gap-2">
         {tiles.map((t) => {
           const body = (
@@ -124,16 +124,16 @@ export function BestsCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
                 <t.icon className="h-3.5 w-3.5 text-basil-600" />
                 {t.label}
               </div>
-              <div className="mt-0.5 text-lg font-bold tabular-nums">{t.value}</div>
+              <div className="display mt-1 text-[22px] leading-tight">{t.value}</div>
               {t.sub && <div className="text-[11px] text-stone-400">{t.sub}</div>}
             </>
           )
           return t.to ? (
-            <Link key={t.label} to={t.to} className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200 active:bg-stone-100">
+            <Link key={t.label} to={t.to} className="tile p-3 transition active:scale-[0.98]">
               {body}
             </Link>
           ) : (
-            <div key={t.label} className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+            <div key={t.label} className="tile p-3">
               {body}
             </div>
           )
@@ -159,7 +159,7 @@ export function RhythmCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
 
   return (
     <section className="card p-4">
-      <h3 className="text-sm font-semibold">Your rhythm</h3>
+      <h3 className="text-lg font-semibold">Your rhythm</h3>
       <p className="mb-3 text-xs text-stone-500">
         {sel === null ? (
           <>
@@ -223,7 +223,7 @@ export function RhythmCard({ rows, tz }: { rows: StatRow[]; tz: string }) {
 function RankedBar({ label, seconds, max, share, onClick, sub }: { label: React.ReactNode; seconds: number; max: number; share: number; onClick: () => void; sub?: string }) {
   return (
     <li>
-      <button type="button" onClick={onClick} className="block w-full rounded-lg py-1 text-left active:bg-stone-50">
+      <button type="button" onClick={onClick} className="block w-full rounded-lg py-1 text-left active:bg-stone-100">
         <div className="flex items-baseline justify-between gap-2 text-sm">
           <span className="truncate">{label}</span>
           <span className="shrink-0 tabular-nums">
@@ -258,7 +258,7 @@ export function TypeBreakdownCard({ rows, onPick }: { rows: StatRow[]; onPick: (
   const max = list[0][1].seconds
   return (
     <section className="card p-4">
-      <h3 className="mb-2 text-sm font-semibold">Time by type</h3>
+      <h3 className="mb-2 text-lg font-semibold">Time by type</h3>
       <ul className="space-y-1.5">
         {list.map(([id, v]) => (
           <RankedBar
@@ -288,7 +288,7 @@ export function TopTagsCard({ rows, onPick }: { rows: StatRow[]; onPick: (typeId
   const max = list[0].seconds
   return (
     <section className="card p-4">
-      <h3 className="text-sm font-semibold">Top tags</h3>
+      <h3 className="text-lg font-semibold">Top tags</h3>
       <p className="mb-2 text-xs text-stone-500">Tap one to see only those sessions.</p>
       <ul className="space-y-1.5">
         {list.map((t) => {

@@ -9,9 +9,13 @@ import { localTimezone } from '../lib/time'
 function Shell({ children, title }: { children: React.ReactNode; title: string }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
-      <Logo large className="mb-2" />
-      <p className="mb-8 text-stone-500">Track your creative practice. Keep the streak alive.</p>
-      <h1 className="mb-4 text-2xl font-bold">{title}</h1>
+      <Logo large className="mb-6" />
+      <p className="display mb-10 text-[34px] leading-[1.05] text-ink">
+        Make something
+        <br />
+        <span className="text-basil-600">every day.</span>
+      </p>
+      <h1 className="mb-5 text-[28px] leading-tight font-semibold">{title}</h1>
       {children}
     </div>
   )
@@ -54,7 +58,7 @@ export function Login() {
       </form>
       <p className="mt-6 text-center text-sm text-stone-600">
         New here?{' '}
-        <Link to="/signup" className="font-semibold text-basil-700">
+        <Link to="/signup" className="font-semibold text-ink underline decoration-basil-400 decoration-2 underline-offset-4">
           Create an account
         </Link>
       </p>
@@ -138,7 +142,7 @@ export function Signup() {
       </form>
       <p className="mt-6 text-center text-sm text-stone-600">
         Have an account?{' '}
-        <Link to="/login" className="font-semibold text-basil-700">
+        <Link to="/login" className="font-semibold text-ink underline decoration-basil-400 decoration-2 underline-offset-4">
           Log in
         </Link>
       </p>

@@ -85,10 +85,10 @@ export function Settings() {
   return (
     <div className="space-y-8 p-4">
       <form onSubmit={save} className="space-y-4">
-        <h1 className="text-2xl font-bold">Edit profile</h1>
+        <h1 className="text-[28px] leading-tight font-semibold">Edit profile</h1>
         <label className="relative mx-auto block w-fit cursor-pointer">
           <Avatar profile={me} size={96} />
-          <span className="absolute right-0 bottom-0 rounded-full bg-basil-600 p-2 text-white ring-4 ring-stone-50">
+          <span className="absolute right-0 bottom-0 rounded-full bg-ink p-2 text-paper ring-4 ring-paper">
             {busy ? <Spinner className="h-4 w-4 text-white" /> : <Camera className="h-4 w-4" />}
           </span>
           <input type="file" accept="image/*" className="hidden" onChange={(e) => onAvatar(e.target.files?.[0])} />
@@ -99,7 +99,7 @@ export function Settings() {
         </div>
         <div>
           <label className="label">Username</label>
-          <input className="input bg-stone-100 text-stone-500" value={`@${me.username}`} disabled />
+          <input className="input bg-stone-100 text-stone-500 shadow-none" value={`@${me.username}`} disabled />
         </div>
         <div>
           <label className="label" htmlFor="bio">Bio</label>
@@ -113,7 +113,7 @@ export function Settings() {
       </form>
 
       <form onSubmit={changePassword} className="space-y-3">
-        <h2 className="font-bold">Account</h2>
+        <h2 className="text-xl font-semibold">Account</h2>
         <p className="text-sm text-stone-500">Signed in as {session?.user.email}</p>
         <div className="flex gap-2">
           <input className="input" type="password" placeholder="New password" minLength={8} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />

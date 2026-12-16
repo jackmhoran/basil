@@ -52,16 +52,16 @@ function Detail({ a }: { a: Activity }) {
         </div>
         {mine && (
           <div className="relative">
-            <button className="btn-ghost p-2" onClick={() => setMenu(!menu)} aria-label="More">
+            <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="More">
               <MoreHorizontal className="h-5 w-5" />
             </button>
             {menu && (
-              <div className="card absolute right-0 z-10 mt-1 w-40 overflow-hidden shadow-lg">
-                <Link to={`/a/${a.id}/edit`} className="flex items-center gap-2 px-4 py-3 text-sm hover:bg-stone-50">
+              <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-2xl bg-surface p-1 shadow-float">
+                <Link to={`/a/${a.id}/edit`} className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-stone-100">
                   <Pencil className="h-4 w-4" /> Edit
                 </Link>
                 <button
-                  className="flex w-full items-center gap-2 px-4 py-3 text-sm text-red-600 hover:bg-stone-50"
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
                   onClick={() => confirm('Delete this activity? This cannot be undone.') && del.mutate()}
                 >
                   <Trash2 className="h-4 w-4" /> Delete
@@ -73,8 +73,8 @@ function Detail({ a }: { a: Activity }) {
       </div>
 
       <div className="px-4 pt-4">
-        <h1 className="text-2xl leading-tight font-bold">{a.title || 'Untitled session'}</h1>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+        <h1 className="text-[30px] leading-[1.1] font-semibold">{a.title || 'Untitled session'}</h1>
+        <div className="card mt-4 grid grid-cols-3 divide-x divide-stone-200/70 py-3">
           <Stat label="Type" value={`${type?.emoji ?? ''} ${type?.name ?? ''}`} />
           <Stat label="Time" value={formatDuration(a.duration_seconds)} icon={<Clock className="h-3.5 w-3.5" />} />
           <Stat
@@ -92,21 +92,21 @@ function Detail({ a }: { a: Activity }) {
               <Link
                 key={tag.id}
                 to={`/u/${a.profile.username}?view=activities&type=${tag.type_id}&tag=${tag.id}`}
-                className="rounded-full bg-basil-50 px-2 py-0.5 text-xs font-medium text-basil-800"
+                className="tag"
               >
                 #{tag.name}
               </Link>
             ))}
           </div>
         )}
-        {a.description && <p className="mt-4 whitespace-pre-line text-stone-700">{a.description}</p>}
+        {a.description && <p className="mt-4 text-[16px] leading-relaxed whitespace-pre-line text-stone-700">{a.description}</p>}
       </div>
 
       {a.media.length > 0 && (
         <div className="mt-4">
           <div
             ref={strip}
-            className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto bg-stone-900"
+            className="no-scrollbar mx-3 flex snap-x snap-mandatory overflow-x-auto rounded-card bg-ink"
             onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
           >
             {a.media.map((m) => (
@@ -122,7 +122,7 @@ function Detail({ a }: { a: Activity }) {
                   key={m.id}
                   aria-label={`Show item ${i + 1}`}
                   onClick={() => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' })}
-                  className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-4 bg-basil-600' : 'w-1.5 bg-stone-300'}`}
+                  className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-5 bg-ink' : 'w-1.5 bg-stone-300'}`}
                 />
               ))}
             </div>
@@ -139,9 +139,9 @@ function Detail({ a }: { a: Activity }) {
 
 function Stat({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-xl bg-white p-2.5 ring-1 ring-stone-200">
-      <div className="text-[11px] text-stone-500">{label}</div>
-      <div className="flex items-center gap-1 truncate font-semibold">
+    <div className="min-w-0 px-3">
+      <div className="eyebrow">{label}</div>
+      <div className="display mt-0.5 flex items-center gap-1 truncate text-lg">
         {icon}
         {value}
       </div>
@@ -153,11 +153,11 @@ function Snappers({ a }: { a: Activity }) {
   const q = useQuery({ queryKey: ['snappers', a.id], queryFn: () => fetchSnappers(a.id) })
   const people = q.data ?? []
   return (
-    <div className="mt-4 flex items-center gap-3 border-y border-stone-200 bg-white px-3 py-2">
+    <div className="mx-4 mt-4 flex items-center gap-3 rounded-full bg-surface py-1 pr-4 pl-1 shadow-card">
       <SnapButton activity={a} />
       <div className="flex -space-x-2">
         {people.slice(0, 8).map((p) => (
-          <div key={p.id} className="rounded-full ring-2 ring-white">
+          <div key={p.id} className="rounded-full ring-2 ring-surface">
             <Avatar profile={p} size={26} link />
           </div>
         ))}
@@ -197,14 +197,14 @@ function Comments({ a }: { a: Activity }) {
 
   return (
     <div ref={ref} id="comments" className="px-4 py-4">
-      <h2 className="mb-3 font-bold">Comments</h2>
+      <h2 className="mb-3 text-xl font-semibold">Comments</h2>
       {q.data?.length === 0 && <p className="mb-3 text-sm text-stone-500">No comments yet. Say something nice.</p>}
       <ul className="space-y-3">
         {q.data?.map((c) => (
           <li key={c.id} className="flex gap-2.5">
             <Avatar profile={c.profile} size={32} link />
             <div className="min-w-0 flex-1">
-              <div className="rounded-2xl rounded-tl-sm bg-white px-3 py-2 ring-1 ring-stone-200">
+              <div className="rounded-2xl rounded-tl-md bg-surface px-3.5 py-2.5 shadow-card">
                 <Link to={`/u/${c.profile.username}`} className="text-sm font-semibold">
                   {displayName(c.profile)}
                 </Link>

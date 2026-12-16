@@ -31,15 +31,15 @@ export function FilterBar({
     <div className="space-y-2">
       {search && (
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <input
-            className="input pl-9"
-            placeholder="Search titles & descriptions"
+            className="input pl-10"
+            placeholder="Search your sessions"
             value={value.q}
             onChange={(e) => onChange({ ...value, q: e.target.value })}
           />
           {value.q && (
-            <button className="absolute top-1/2 right-3 -translate-y-1/2 text-stone-400" onClick={() => onChange({ ...value, q: '' })}>
+            <button aria-label="Clear search" className="absolute top-1/2 right-4 -translate-y-1/2 text-stone-400" onClick={() => onChange({ ...value, q: '' })}>
               <X className="h-4 w-4" />
             </button>
           )}
@@ -77,11 +77,7 @@ export function Chip({ active, small, onClick, children }: { active: boolean; sm
     <button
       type="button"
       onClick={onClick}
-      className={clsx(
-        'chip',
-        small && 'px-2.5 py-0.5 text-xs',
-        active ? 'border-basil-600 bg-basil-600 text-white' : 'border-stone-300 bg-white text-stone-700',
-      )}
+      className={clsx(active ? 'chip-on' : 'chip-off', small && 'h-7 px-3 text-xs')}
     >
       {children}
     </button>

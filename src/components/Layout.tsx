@@ -1,9 +1,10 @@
 import clsx from 'clsx'
-import { Home, Search, User } from 'lucide-react'
+import { Home, Search } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
 import { logoGeometry } from './logoGeometry'
+import { Avatar } from './ui'
 import { useTypes } from '../lib/queries'
 import { formatClock } from '../lib/time'
 import { timer, useTimer } from '../lib/timer'
@@ -27,18 +28,9 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ className, large = false }: { className?: string; large?: boolean }) {
   return (
-    <span className={clsx('flex items-center gap-1 font-black tracking-tight text-basil-600', large ? 'text-3xl' : 'text-xl', className)} aria-label="Basil">
+    <span className={clsx('flex items-center gap-1 font-display font-bold tracking-[-0.04em] text-basil-600', large ? 'text-3xl' : 'text-xl', className)} aria-label="Basil">
       <LogoMark className="h-[1.3em] w-[1.3em]" />
       <span aria-hidden="true">basil</span>
-    </span>
-  )
-}
-
-function RecordIcon() {
-  return (
-    <span className="relative flex h-6 w-6 items-center justify-center">
-      <span className="h-6 w-6 rounded-full border-[3px] border-current" />
-      <span className="absolute h-2.5 w-2.5 rounded-full bg-current" />
     </span>
   )
 }
@@ -57,54 +49,82 @@ function TimerPill() {
   return (
     <Link
       to="/record"
-      className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center justify-between rounded-full bg-stone-900 px-4 py-2.5 text-white shadow-lg"
+      className="fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-sm items-center justify-between rounded-full bg-surface py-2 pr-2 pl-4 shadow-float"
     >
-      <span className="flex items-center gap-2 text-sm">
-        <span className={clsx('h-2.5 w-2.5 rounded-full', t.runningSince ? 'animate-pulse bg-basil-400' : 'bg-amber-400')} />
+      <span className="flex items-center gap-2 text-sm font-medium">
+        <span className="relative flex h-2.5 w-2.5">
+          {t.runningSince && <span className="absolute inset-0 animate-ping rounded-full bg-basil-400 opacity-60" />}
+          <span className={clsx('relative h-2.5 w-2.5 rounded-full', t.runningSince ? 'bg-basil-500' : 'bg-ember-400')} />
+        </span>
         {byId.get(t.typeId)?.emoji} {t.runningSince ? 'Recording' : 'Paused'}
       </span>
-      <span className="font-mono text-lg font-semibold tabular-nums">{formatClock(timer.elapsed(t))}</span>
+      <span className="display rounded-full bg-ink px-3 py-1 text-lg text-paper">{formatClock(timer.elapsed(t))}</span>
     </Link>
+  )
+}
+
+function DockLink({ to, end, label, children }: { to: string; end?: boolean; label: string; children: React.ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      aria-label={label}
+      className={({ isActive }) =>
+        clsx('relative flex h-12 flex-1 items-center justify-center transition-colors', isActive ? 'text-paper' : 'text-stone-400 hover:text-stone-200')
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {children}
+          <span className={clsx('absolute bottom-1 h-1 w-1 rounded-full bg-basil-400 transition-opacity', isActive ? 'opacity-100' : 'opacity-0')} />
+        </>
+      )}
+    </NavLink>
   )
 }
 
 export function Layout() {
   const me = useMe()
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    clsx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-basil-600' : 'text-stone-500')
-
   return (
     <div className="mx-auto min-h-dvh max-w-xl">
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-stone-200 bg-white/90 px-4 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-paper/80 px-4 backdrop-blur-xl backdrop-saturate-150">
         <Link to="/">
           <Logo />
         </Link>
       </header>
-      <main className="pb-36">
+      <main className="pb-40">
         <Outlet />
       </main>
       <TimerPill />
       <ScrollRestoration getKey={(loc) => loc.pathname} />
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-xl items-stretch">
-          <NavLink to="/" end className={tab}>
-            <Home className="h-6 w-6" /> Feed
-          </NavLink>
-          <NavLink to="/people" className={tab}>
-            <Search className="h-6 w-6" /> People
-          </NavLink>
-          <NavLink to="/record" className={tab}>
-            {({ isActive }) => (
-              <>
-                <span className={clsx(isActive ? 'text-basil-600' : 'text-basil-600')}>
-                  <RecordIcon />
-                </span>
-                Record
-              </>
-            )}
-          </NavLink>
-          <NavLink to={`/u/${me.username}`} className={tab}>
-            <User className="h-6 w-6" /> You
+      <nav className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 px-4">
+        <div className="mx-auto flex max-w-sm items-center gap-2.5">
+          <div className="flex h-16 flex-1 items-center rounded-full bg-ink/95 px-3 shadow-float backdrop-blur-xl">
+            <DockLink to="/" end label="Feed">
+              <Home className="h-[22px] w-[22px]" strokeWidth={2.2} />
+            </DockLink>
+            <DockLink to="/people" label="People">
+              <Search className="h-[22px] w-[22px]" strokeWidth={2.2} />
+            </DockLink>
+            <DockLink to={`/u/${me.username}`} label="Your profile">
+              <span className="rounded-full ring-2 ring-current ring-offset-2 ring-offset-ink">
+                <Avatar profile={me} size={22} />
+              </span>
+            </DockLink>
+          </div>
+          <NavLink
+            to="/record"
+            aria-label="Record"
+            className={({ isActive }) =>
+              clsx(
+                'flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-basil-500 text-white shadow-glow transition active:scale-95',
+                isActive && 'bg-basil-600',
+              )
+            }
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border-[2.5px] border-white">
+              <span className="h-3 w-3 rounded-full bg-white" />
+            </span>
           </NavLink>
         </div>
       </nav>

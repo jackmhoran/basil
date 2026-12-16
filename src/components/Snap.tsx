@@ -56,7 +56,7 @@ export function SnapButton({ activity, showCount = true }: { activity: Activity;
     <button
       type="button"
       onClick={toggle}
-      className={clsx('flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium transition', on ? 'text-basil-600' : 'text-stone-500')}
+      className={clsx('flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition', on ? 'bg-basil-50 text-basil-700' : 'text-stone-500 hover:bg-stone-900/5')}
       aria-pressed={on}
       aria-label="Snap"
     >

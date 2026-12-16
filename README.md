@@ -53,3 +53,7 @@ src/lib/               supabase client, data access (api.ts), auth, timer, media
 src/components/        feed card, heatmap, weekly chart, gallery, media players, filters
 src/pages/             Feed, Record, ActivityForm (new/edit), ActivityDetail, Profile, People, Settings, Auth
 ```
+
+## Design
+
+Colors, type, shapes and components are documented in [BRAND.md](BRAND.md); the tokens live in `src/index.css`.
