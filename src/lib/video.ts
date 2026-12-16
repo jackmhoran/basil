@@ -130,8 +130,8 @@ export async function compressVideo(
       },
     })
     if (!conversion.isValid) {
-      const reasons = conversion.discardedTracks.map((d) => `${d.track.type}: ${d.reason}`).join(', ')
-      throw new Error(`This video can't be converted in your browser (${reasons}).`)
+      console.warn('Video conversion invalid', conversion.discardedTracks)
+      throw new Error("This video can't be edited in your browser. Try another video, or use Safari or Chrome.")
     }
     conversion.onProgress = onProgress
     const abort = () => void conversion.cancel()
@@ -151,7 +151,7 @@ export async function compressVideo(
   const buffer = output.target.buffer
   if (!buffer) throw new Error('Video conversion produced no output')
   if (buffer.byteLength > VIDEO_LIMITS.maxBytes) {
-    throw new Error('Even compressed, this clip is over 25 MB. Try trimming it shorter.')
+    throw new Error('This clip is too long to upload. Try trimming it shorter.')
   }
   const name = file.name.replace(/\.[^.]+$/, '') + '.mp4'
   return new File([buffer], name, { type: 'video/mp4' })

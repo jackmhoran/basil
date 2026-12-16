@@ -8,7 +8,7 @@ import { Spinner } from './ui'
 
 const MAX_CLIP = VIDEO_MAX_SECONDS
 const MIN_CLIP = 1
-const UNCOMPRESSED_MAX = 25 * 1024 * 1024
+const UPLOAD_MAX = 25 * 1024 * 1024
 
 const ASPECTS = [
   { id: 'original', label: 'Original', ratio: null },
@@ -42,7 +42,15 @@ type Phase = { kind: 'edit' } | { kind: 'working'; progress: number } | { kind: 
  * Full-screen editor shown when a video is attached: trim start/end, crop the frame,
  * then compress on-device. Calls onDone with a small MP4 ready to upload.
  */
-export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f: File) => void; onCancel: () => void }) {
+export function VideoEditor({
+  file,
+  onDone,
+  onCancel,
+}: {
+  file: File
+  onDone: (f: File, poster: string | null) => void
+  onCancel: () => void
+}) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     const u = URL.createObjectURL(file)
@@ -79,18 +87,6 @@ export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f
   const ratio = ASPECTS.find((a) => a.id === aspect)!.ratio
   const crop = meta ? cropFor(meta.w, meta.h, ratio, offset) : null
   const length = end - start
-  const outW = crop?.width ?? meta?.w ?? 0
-  const outH = crop?.height ?? meta?.h ?? 0
-  const [estimate, setEstimate] = useState<number | null>(null)
-  useEffect(() => {
-    if (!outW || !supported) return
-    let alive = true
-    void import('../lib/video').then((m) => alive && setEstimate(m.estimateBytes(outW, outH, length)))
-    return () => {
-      alive = false
-    }
-  }, [outW, outH, length, supported])
-
   useEffect(() => {
     const v = video.current
     if (url && v && v.readyState >= 1 && !meta) onLoaded()
@@ -152,11 +148,37 @@ export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f
     setOffset(Math.min(1, Math.max(0, drag.current.offset + delta / free)))
   }
 
+  /** Grab the first frame of the chosen range (cropped) as a JPEG thumbnail for the post form. */
+  async function capturePoster(): Promise<string | null> {
+    const v = video.current
+    if (!v || !meta) return null
+    try {
+      if (Math.abs(v.currentTime - start) > 0.05) {
+        await new Promise<void>((res) => {
+          v.addEventListener('seeked', () => res(), { once: true })
+          v.currentTime = start
+          setTimeout(res, 1500)
+        })
+      }
+      const src = crop ?? { left: 0, top: 0, width: meta.w, height: meta.h }
+      const scale = Math.min(1, 480 / Math.max(src.width, src.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(src.width * scale)
+      canvas.height = Math.round(src.height * scale)
+      canvas.getContext('2d')!.drawImage(v, src.left, src.top, src.width, src.height, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.8))
+      return blob ? URL.createObjectURL(blob) : null
+    } catch {
+      return null
+    }
+  }
+
   async function finish() {
     if (!meta) return
     video.current?.pause()
+    const poster = await capturePoster()
     if (!supported) {
-      onDone(file)
+      onDone(file, poster)
       return
     }
     abort.current = new AbortController()
@@ -171,15 +193,16 @@ export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f
         (p) => setPhase({ kind: 'working', progress: p }),
         abort.current.signal,
       )
-      onDone(out)
+      onDone(out, poster)
     } catch (e) {
+      if (poster) URL.revokeObjectURL(poster)
       if (abort.current?.signal.aborted) setPhase({ kind: 'edit' })
       else setPhase({ kind: 'error', message: e instanceof Error ? e.message : 'Could not convert this video' })
     }
   }
 
   const pct = (t: number) => (meta?.duration ? (t / meta.duration) * 100 : 0)
-  const tooBigUncompressed = supported === false && file.size > UNCOMPRESSED_MAX
+  const tooBig = supported === false && file.size > UPLOAD_MAX
   const working = phase.kind === 'working'
 
   return createPortal(
@@ -193,7 +216,7 @@ export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f
           type="button"
           className="btn bg-basil-500 text-white"
           onClick={finish}
-          disabled={!meta || working || supported === null || tooBigUncompressed}
+          disabled={!meta || working || supported === null || tooBig}
         >
           {supported === false ? 'Use as is' : 'Done'}
         </button>
@@ -264,9 +287,9 @@ export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f
         )}
         {supported === false && (
           <p className="rounded-lg bg-amber-500/20 px-3 py-2 text-sm text-amber-100">
-            {tooBigUncompressed
-              ? "This browser can't compress video, and the file is over 25 MB. Try the latest Safari or Chrome."
-              : "This browser can't compress or edit video, so it'll be uploaded as is."}
+            {tooBig
+              ? "This browser can't edit video, and this file is too large to upload. Try the latest Safari or Chrome."
+              : "This browser can't edit video, so it'll be uploaded as is."}
           </p>
         )}
 
@@ -334,19 +357,14 @@ export function VideoEditor({ file, onDone, onCancel }: { file: File; onDone: (f
           </div>
         )}
 
-        {meta && supported && (
-          <p className="text-xs text-stone-400">
-            {crop ? 'Drag the box to frame your shot. ' : ''}Will be compressed to about{' '}
-            {estimate ? `${(estimate / 1024 / 1024).toFixed(1)} MB` : '…'} before uploading.
-          </p>
-        )}
+        {crop && <p className="text-xs text-stone-400">Drag the box to frame your shot.</p>}
       </div>
 
       {phase.kind !== 'edit' && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-black/80 px-8 text-center">
           {phase.kind === 'working' ? (
             <>
-              <p className="font-semibold">Compressing video… {Math.round(phase.progress * 100)}%</p>
+              <p className="font-semibold">Preparing video… {Math.round(phase.progress * 100)}%</p>
               <div className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-stone-700">
                 <div className="h-full bg-basil-400 transition-[width]" style={{ width: `${phase.progress * 100}%` }} />
               </div>

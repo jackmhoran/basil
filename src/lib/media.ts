@@ -83,7 +83,7 @@ function extFor(mime: string, fallbackName: string): string {
 export async function uploadActivityFile(userId: string, activityId: string, file: File) {
   const kind = kindOf(file)!
   const body: Blob = kind === 'image' ? await compressImage(file) : file
-  if (kind === 'video' && body.size > LIMITS.videoBytes) throw new Error(`${file.name} is still over 25 MB. Trim it shorter and try again.`)
+  if (kind === 'video' && body.size > LIMITS.videoBytes) throw new Error(`${file.name} is too large to upload. Trim it shorter and try again.`)
   const mime = body.type || file.type
   const path = `${userId}/${activityId}/${crypto.randomUUID()}.${extFor(mime, file.name)}`
   const { error } = await supabase.storage.from('media').upload(path, body, { contentType: mime, cacheControl: '31536000' })

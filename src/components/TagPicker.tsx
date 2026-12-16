@@ -52,7 +52,7 @@ export function TagPicker({ typeId, value, onChange }: { typeId: string; value: 
       <div className="mt-2 flex gap-2">
         <input
           className="input py-1.5 text-sm"
-          placeholder="New tag (shared with everyone)"
+          placeholder="New tag"
           value={draft}
           maxLength={30}
           onChange={(e) => setDraft(e.target.value)}

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Globe, ImagePlus, Lock, Music, Video, X } from 'lucide-react'
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { Globe, ImagePlus, Lock, Music, Pause, Play, X } from 'lucide-react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { MediaTile } from '../components/Media'
 import { TagPicker } from '../components/TagPicker'
@@ -10,7 +10,7 @@ import { Empty, ErrorNote, PageSpinner, Spinner } from '../components/ui'
 const VideoEditor = lazy(() => import('../components/VideoEditor').then((m) => ({ default: m.VideoEditor })))
 import { addMediaRows, createActivity, fetchActivity, removeMedia, updateActivity, type ActivityInput } from '../lib/api'
 import { useMe } from '../lib/auth'
-import { kindOf, LIMITS, uploadActivityFile, validateFile, VIDEO_MAX_SECONDS } from '../lib/media'
+import { kindOf, LIMITS, uploadActivityFile, validateFile } from '../lib/media'
 import { useTypes } from '../lib/queries'
 import { defaultTitle, toLocalInput } from '../lib/time'
 import { timer } from '../lib/timer'
@@ -20,6 +20,7 @@ interface NewFile {
   id: string
   file: File
   preview: string
+  poster?: string | null
 }
 
 export function NewActivity() {
@@ -126,8 +127,8 @@ function ActivityForm({
     setError(errs.length ? errs.join('\n') : null)
   }
 
-  function finishVideo(out: File | null) {
-    if (out) setFiles((f) => [...f, { id: crypto.randomUUID(), file: out, preview: URL.createObjectURL(out) }])
+  function finishVideo(out: File | null, poster: string | null = null) {
+    if (out) setFiles((f) => [...f, { id: crypto.randomUUID(), file: out, preview: URL.createObjectURL(out), poster }])
     setVideoQueue((q) => q.slice(1))
   }
 
@@ -257,17 +258,17 @@ function ActivityForm({
             return (
               <div key={f.id} className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-stone-200">
                 {kind === 'image' && <img src={f.preview} className="h-full w-full object-cover" alt="" />}
-                {kind === 'video' && <video src={f.preview} muted playsInline className="h-full w-full object-cover" />}
+                {kind === 'video' && <VideoThumb src={f.preview} poster={f.poster} />}
                 {kind === 'audio' && (
                   <div className="flex flex-col items-center gap-1 p-2 text-center text-xs text-stone-600">
                     <Music className="h-6 w-6 text-basil-600" />
                     <span className="line-clamp-2 break-all">{f.file.name}</span>
                   </div>
                 )}
-                {kind === 'video' && <Video className="absolute bottom-1.5 left-1.5 h-4 w-4 text-white drop-shadow" />}
                 <RemoveBtn
                   onClick={() => {
                     URL.revokeObjectURL(f.preview)
+                    if (f.poster) URL.revokeObjectURL(f.poster)
                     setFiles((fs) => fs.filter((x) => x.id !== f.id))
                   }}
                 />
@@ -282,7 +283,7 @@ function ActivityForm({
             </label>
           )}
         </div>
-        <p className="mt-1 text-xs text-stone-400">Photos, video (trimmed to {VIDEO_MAX_SECONDS}s and compressed on your phone) or audio (≤10 MB). Up to {LIMITS.maxFiles}.</p>
+        <p className="mt-1 text-xs text-stone-400">Photos, video or audio. Up to {LIMITS.maxFiles}.</p>
       </div>
 
       <div>
@@ -336,6 +337,42 @@ function RemoveBtn({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white" aria-label="Remove">
       <X className="h-3.5 w-3.5" />
+    </button>
+  )
+}
+
+/** Video tile on the post form: shows the first frame; tap to play/pause the clip inline. */
+function VideoThumb({ src, poster }: { src: string; poster?: string | null }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = useState(false)
+  return (
+    <button
+      type="button"
+      className="absolute inset-0"
+      aria-label={playing ? 'Pause video' : 'Play video'}
+      onClick={() => {
+        const v = ref.current
+        if (!v) return
+        if (v.paused) void v.play()
+        else v.pause()
+      }}
+    >
+      <video
+        ref={ref}
+        src={`${src}#t=0.001`}
+        poster={poster ?? undefined}
+        preload="metadata"
+        playsInline
+        loop
+        className="h-full w-full object-cover"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white">
+          {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
+        </span>
+      </span>
     </button>
   )
 }
