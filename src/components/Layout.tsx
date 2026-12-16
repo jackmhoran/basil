@@ -1,20 +1,35 @@
 import clsx from 'clsx'
 import { Home, Search, User } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
+import { logoGeometry } from './logoGeometry'
 import { useTypes } from '../lib/queries'
 import { formatClock } from '../lib/time'
 import { timer, useTimer } from '../lib/timer'
 
-export function Logo({ className }: { className?: string }) {
+/** The Basil mark: a circle with a leaf cut out of it. Drawn in currentColor; the cutout is transparent. */
+export function LogoMark({ className }: { className?: string }) {
+  const id = 'logo-' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const g = logoGeometry
   return (
-    <span className={clsx('flex items-center gap-1.5 text-xl font-black tracking-tight text-basil-600', className)}>
-      <svg viewBox="0 0 64 64" className="h-6 w-6">
-        <rect width="64" height="64" rx="14" fill="currentColor" />
-        <path d="M15 49C13 30 27 14 50 14c2 22-14 37-35 35z" fill="#fff" /><path d="M16 48L40 24" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-      </svg>
-      basil
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <rect width="100" height="100" fill="#fff" />
+        <path d={g.leaf} fill="#000" />
+        <line {...{ x1: g.stem.x1, y1: g.stem.y1, x2: g.stem.x2, y2: g.stem.y2 }} stroke="#000" strokeWidth={g.stem.width} strokeLinecap="round" />
+        <line {...{ x1: g.vein.x1, y1: g.vein.y1, x2: g.vein.x2, y2: g.vein.y2 }} stroke="#fff" strokeWidth={g.vein.width} strokeLinecap="round" />
+      </mask>
+      <circle cx={g.circle.cx} cy={g.circle.cy} r={g.circle.r} fill="currentColor" mask={`url(#${id})`} />
+    </svg>
+  )
+}
+
+export function Logo({ className, large = false }: { className?: string; large?: boolean }) {
+  return (
+    <span className={clsx('flex items-center gap-1 font-black tracking-tight text-basil-600', large ? 'text-3xl' : 'text-xl', className)} aria-label="Basil">
+      <LogoMark className="h-[1.3em] w-[1.3em]" />
+      <span aria-hidden="true">basil</span>
     </span>
   )
 }

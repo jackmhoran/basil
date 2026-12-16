@@ -9,7 +9,7 @@ import { localTimezone } from '../lib/time'
 function Shell({ children, title }: { children: React.ReactNode; title: string }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
-      <Logo className="mb-2 text-3xl" />
+      <Logo large className="mb-2" />
       <p className="mb-8 text-stone-500">Track your creative practice. Keep the streak alive.</p>
       <h1 className="mb-4 text-2xl font-bold">{title}</h1>
       {children}

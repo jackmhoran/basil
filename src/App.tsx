@@ -67,7 +67,7 @@ const router = createBrowserRouter([
 function NotConfigured() {
   return (
     <div className="mx-auto max-w-sm p-8">
-      <Logo className="mb-4 text-3xl" />
+      <Logo large className="mb-4" />
       <p className="text-stone-600">
         Supabase isn't configured yet. Copy <code>.env.example</code> to <code>.env.local</code>, fill in your project URL and anon key, and restart the dev server.
       </p>
