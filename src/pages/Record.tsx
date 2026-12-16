@@ -29,7 +29,7 @@ export function Record() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-9rem)] flex-col px-4 pt-4">
+    <div className="flex min-h-[calc(100dvh-12.5rem)] flex-col px-4 pt-4">
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
         {types.map((ty) => (
           <button

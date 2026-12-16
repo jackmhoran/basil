@@ -148,7 +148,9 @@ function Header({
         <StreakTile label="Day streak" value={streaks.daily} hot={streaks.activeToday} />
         <StreakTile label="Week streak" value={streaks.weekly} hot={streaks.activeThisWeek} />
         <div className="rounded-xl bg-stone-50 p-2.5 ring-1 ring-stone-200">
-          <div className="text-lg font-bold tabular-nums">{Math.round(totalSeconds / 3600)}h</div>
+          <div className="text-lg font-bold tabular-nums">
+            {totalSeconds < 3600 ? `${Math.floor(totalSeconds / 60)}m` : `${Math.floor(totalSeconds / 3600)}h`}
+          </div>
           <div className="text-[11px] text-stone-500">All-time</div>
         </div>
       </div>

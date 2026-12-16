@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { Home, Search, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
 import { useTypes } from '../lib/queries'
 import { formatClock } from '../lib/time'
@@ -69,6 +69,7 @@ export function Layout() {
         <Outlet />
       </main>
       <TimerPill />
+      <ScrollRestoration getKey={(loc) => loc.pathname} />
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white">
         <div className="mx-auto flex max-w-xl items-stretch">
           <NavLink to="/" end className={tab}>

@@ -40,7 +40,7 @@ export function Heatmap({ perDay, tz }: { perDay: Map<string, number>; tz: strin
   return (
     <div>
       <div className="mb-2 flex items-baseline justify-between text-sm">
-        <span className="font-semibold">{activeDays} active days in the last year</span>
+        <span className="font-semibold">{activeDays} active {activeDays === 1 ? 'day' : 'days'} in the last year</span>
       </div>
       <div className="flex gap-1">
         <div className="grid shrink-0 grid-rows-7 gap-[3px] pt-4 text-[9px] leading-[11px] text-stone-400">

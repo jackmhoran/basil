@@ -13,10 +13,18 @@ import { Record } from './pages/Record'
 import { Settings } from './pages/Settings'
 
 function RequireAuth() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, refreshProfile } = useAuth()
   if (loading) return <PageSpinner />
   if (!session) return <Navigate to="/login" replace />
-  if (!profile) return <p className="p-6 text-center text-stone-500">Your profile couldn't be loaded. Try refreshing.</p>
+  if (!profile)
+    return (
+      <div className="flex flex-col items-center gap-3 p-6 text-center text-stone-500">
+        <p>Your profile couldn't be loaded.</p>
+        <button className="btn-secondary" onClick={refreshProfile}>
+          Try again
+        </button>
+      </div>
+    )
   return <Outlet />
 }
 
