@@ -1,0 +1,73 @@
+import { Navigate, Outlet, createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { Layout, Logo } from './components/Layout'
+import { PageSpinner } from './components/ui'
+import { useAuth } from './lib/auth'
+import { isConfigured } from './lib/supabase'
+import { ActivityDetail } from './pages/ActivityDetail'
+import { EditActivity, NewActivity } from './pages/ActivityForm'
+import { Login, Signup } from './pages/Auth'
+import { Feed } from './pages/Feed'
+import { People } from './pages/People'
+import { Profile } from './pages/Profile'
+import { Record } from './pages/Record'
+import { Settings } from './pages/Settings'
+
+function RequireAuth() {
+  const { session, profile, loading } = useAuth()
+  if (loading) return <PageSpinner />
+  if (!session) return <Navigate to="/login" replace />
+  if (!profile) return <p className="p-6 text-center text-stone-500">Your profile couldn't be loaded. Try refreshing.</p>
+  return <Outlet />
+}
+
+function PublicOnly() {
+  const { session, loading } = useAuth()
+  if (loading) return <PageSpinner />
+  if (session) return <Navigate to="/" replace />
+  return <Outlet />
+}
+
+const router = createBrowserRouter([
+  {
+    element: <PublicOnly />,
+    children: [
+      { path: '/login', element: <Login /> },
+      { path: '/signup', element: <Signup /> },
+    ],
+  },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <Layout />,
+        children: [
+          { path: '/', element: <Feed /> },
+          { path: '/people', element: <People /> },
+          { path: '/record', element: <Record /> },
+          { path: '/new', element: <NewActivity /> },
+          { path: '/a/:id', element: <ActivityDetail /> },
+          { path: '/a/:id/edit', element: <EditActivity /> },
+          { path: '/u/:username', element: <Profile /> },
+          { path: '/settings', element: <Settings /> },
+          { path: '*', element: <Navigate to="/" replace /> },
+        ],
+      },
+    ],
+  },
+])
+
+function NotConfigured() {
+  return (
+    <div className="mx-auto max-w-sm p-8">
+      <Logo className="mb-4 text-3xl" />
+      <p className="text-stone-600">
+        Supabase isn't configured yet. Copy <code>.env.example</code> to <code>.env.local</code>, fill in your project URL and anon key, and restart the dev server.
+      </p>
+    </div>
+  )
+}
+
+export default function App() {
+  if (!isConfigured) return <NotConfigured />
+  return <RouterProvider router={router} />
+}

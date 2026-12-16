@@ -1,0 +1,213 @@
+import { supabase } from './supabase'
+import type { Activity, ActivityType, Comment, Profile, ProfileLite, StatRow, Tag, Visibility } from './types'
+
+export const PAGE_SIZE = 15
+
+const PROFILE_LITE = 'id,username,display_name,avatar_path'
+const ACTIVITY_FIELDS = `id,user_id,type_id,title,description,started_at,duration_seconds,visibility,created_at,
+profile:profiles!activities_user_id_fkey(${PROFILE_LITE}),
+activity_tags(tag:tags(id,type_id,name)),
+snaps(user_id),
+comments(count)`
+const MEDIA = 'id,activity_id,kind,path,mime,position'
+
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message)
+  return res.data as T
+}
+
+function normalize(a: Activity): Activity {
+  a.media = [...(a.media ?? [])].sort((x, y) => x.position - y.position)
+  return a
+}
+
+// --- Reference data -------------------------------------------------------------
+
+export async function fetchTypes(): Promise<ActivityType[]> {
+  return check(await supabase.from('activity_types').select('*').order('sort'))
+}
+
+export async function fetchTags(): Promise<Tag[]> {
+  return check(await supabase.from('tags').select('id,type_id,name').order('name'))
+}
+
+export async function createTag(typeId: string, name: string, userId: string): Promise<Tag> {
+  const clean = name.trim().toLowerCase().slice(0, 30)
+  const res = await supabase.from('tags').insert({ type_id: typeId, name: clean, created_by: userId }).select('id,type_id,name').single()
+  if (!res.error) return res.data as Tag
+  // Someone already made it: reuse.
+  const existing = await supabase.from('tags').select('id,type_id,name').eq('type_id', typeId).ilike('name', clean).maybeSingle()
+  if (existing.data) return existing.data as Tag
+  throw new Error(res.error.message)
+}
+
+// --- Profiles & follows -----------------------------------------------------------
+
+export async function fetchProfileById(id: string): Promise<Profile | null> {
+  return check(await supabase.from('profiles').select('*').eq('id', id).maybeSingle())
+}
+
+export async function fetchProfileByUsername(username: string): Promise<Profile | null> {
+  return check(await supabase.from('profiles').select('*').eq('username', username.toLowerCase()).maybeSingle())
+}
+
+export async function searchProfiles(q: string): Promise<ProfileLite[]> {
+  const s = q.replace(/[,()%*\\]/g, '').trim()
+  let query = supabase.from('profiles').select(PROFILE_LITE).order('username').limit(30)
+  if (s) query = query.or(`username.ilike.%${s}%,display_name.ilike.%${s}%`)
+  return check(await query)
+}
+
+export async function usernameAvailable(name: string): Promise<boolean> {
+  return check(await supabase.rpc('username_available', { name })) as boolean
+}
+
+export async function updateProfile(id: string, patch: Partial<Pick<Profile, 'display_name' | 'bio' | 'avatar_path' | 'timezone' | 'username'>>) {
+  check(await supabase.from('profiles').update(patch).eq('id', id))
+}
+
+export async function fetchFollowingIds(userId: string): Promise<string[]> {
+  const rows = check(await supabase.from('follows').select('following_id').eq('follower_id', userId))
+  return (rows as { following_id: string }[]).map((r) => r.following_id)
+}
+
+export async function fetchFollowCounts(userId: string) {
+  const [followers, following] = await Promise.all([
+    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
+    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
+  ])
+  return { followers: followers.count ?? 0, following: following.count ?? 0 }
+}
+
+export async function setFollow(me: string, other: string, follow: boolean) {
+  if (follow) check(await supabase.from('follows').insert({ follower_id: me, following_id: other }))
+  else check(await supabase.from('follows').delete().eq('follower_id', me).eq('following_id', other))
+}
+
+// --- Activities -------------------------------------------------------------------
+
+export interface ActivityFilter {
+  userIds?: string[]
+  typeId?: string | null
+  tagId?: number | null
+  q?: string
+  mediaOnly?: boolean
+}
+
+export async function fetchActivities(f: ActivityFilter, page: number): Promise<Activity[]> {
+  if (f.userIds && f.userIds.length === 0) return []
+  let select = ACTIVITY_FIELDS + `,media:activity_media${f.mediaOnly ? '!inner' : ''}(${MEDIA})`
+  if (f.tagId) select += ',ft:activity_tags!inner(tag_id)'
+  let q = supabase.from('activities').select(select)
+  if (f.userIds) q = q.in('user_id', f.userIds)
+  if (f.typeId) q = q.eq('type_id', f.typeId)
+  if (f.tagId) q = q.eq('ft.tag_id', f.tagId)
+  const s = f.q?.replace(/[,()%*\\]/g, ' ').trim()
+  if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%`)
+  q = q.order('started_at', { ascending: false }).range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+  const rows = check(await q) as unknown as Activity[]
+  return rows.map(normalize)
+}
+
+export async function fetchActivity(id: string): Promise<Activity | null> {
+  const row = check(
+    await supabase.from('activities').select(ACTIVITY_FIELDS + `,media:activity_media(${MEDIA})`).eq('id', id).maybeSingle(),
+  ) as unknown as Activity | null
+  return row ? normalize(row) : null
+}
+
+/** All of a user's activities in lightweight form, for streaks / heatmap / weekly summaries. */
+export async function fetchStatRows(userId: string): Promise<StatRow[]> {
+  const out: StatRow[] = []
+  for (let from = 0; ; from += 1000) {
+    const rows = check(
+      await supabase
+        .from('activities')
+        .select('id,type_id,started_at,duration_seconds,activity_tags(tag_id)')
+        .eq('user_id', userId)
+        .order('started_at', { ascending: false })
+        .range(from, from + 999),
+    ) as unknown as StatRow[]
+    out.push(...rows)
+    if (rows.length < 1000) break
+  }
+  return out
+}
+
+export interface ActivityInput {
+  type_id: string
+  title: string
+  description: string
+  started_at: string
+  duration_seconds: number
+  visibility: Visibility
+}
+
+export async function createActivity(userId: string, input: ActivityInput, tagIds: number[]): Promise<string> {
+  const row = check(await supabase.from('activities').insert({ ...input, user_id: userId }).select('id').single()) as { id: string }
+  if (tagIds.length) check(await supabase.from('activity_tags').insert(tagIds.map((tag_id) => ({ activity_id: row.id, tag_id }))))
+  return row.id
+}
+
+export async function updateActivity(id: string, input: ActivityInput, tagIds: number[]) {
+  check(await supabase.from('activities').update(input).eq('id', id))
+  check(await supabase.from('activity_tags').delete().eq('activity_id', id))
+  if (tagIds.length) check(await supabase.from('activity_tags').insert(tagIds.map((tag_id) => ({ activity_id: id, tag_id }))))
+}
+
+export async function addMediaRows(rows: { activity_id: string; user_id: string; kind: string; path: string; mime: string; position: number }[]) {
+  if (rows.length) check(await supabase.from('activity_media').insert(rows))
+}
+
+export async function removeMedia(ids: string[], paths: string[]) {
+  if (paths.length) await supabase.storage.from('media').remove(paths)
+  if (ids.length) check(await supabase.from('activity_media').delete().in('id', ids))
+}
+
+export async function deleteActivity(a: Pick<Activity, 'id' | 'media'>) {
+  const paths = a.media.map((m) => m.path)
+  if (paths.length) await supabase.storage.from('media').remove(paths)
+  check(await supabase.from('activities').delete().eq('id', a.id))
+}
+
+// --- Snaps & comments ---------------------------------------------------------------
+
+export async function setSnap(activityId: string, userId: string, on: boolean) {
+  if (on) check(await supabase.from('snaps').insert({ activity_id: activityId, user_id: userId }))
+  else check(await supabase.from('snaps').delete().eq('activity_id', activityId).eq('user_id', userId))
+}
+
+export async function fetchSnappers(activityId: string): Promise<ProfileLite[]> {
+  const rows = check(await supabase.from('snaps').select(`profile:profiles(${PROFILE_LITE})`).eq('activity_id', activityId).order('created_at'))
+  return (rows as unknown as { profile: ProfileLite }[]).map((r) => r.profile)
+}
+
+export async function fetchComments(activityId: string): Promise<Comment[]> {
+  return check(
+    await supabase
+      .from('comments')
+      .select(`id,activity_id,user_id,body,created_at,profile:profiles(${PROFILE_LITE})`)
+      .eq('activity_id', activityId)
+      .order('created_at'),
+  ) as unknown as Comment[]
+}
+
+export async function addComment(activityId: string, userId: string, body: string) {
+  check(await supabase.from('comments').insert({ activity_id: activityId, user_id: userId, body: body.trim() }))
+}
+
+export async function deleteComment(id: number) {
+  check(await supabase.from('comments').delete().eq('id', id))
+}
+
+// --- Account ---------------------------------------------------------------------------
+
+export async function deleteAccount(userId: string) {
+  const media = check(await supabase.from('activity_media').select('path').eq('user_id', userId)) as { path: string }[]
+  const paths = media.map((m) => m.path)
+  for (let i = 0; i < paths.length; i += 100) await supabase.storage.from('media').remove(paths.slice(i, i + 100))
+  const avatars = await supabase.storage.from('avatars').list(userId)
+  if (avatars.data?.length) await supabase.storage.from('avatars').remove(avatars.data.map((o) => `${userId}/${o.name}`))
+  check(await supabase.rpc('delete_my_account'))
+  await supabase.auth.signOut()
+}

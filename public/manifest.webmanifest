@@ -1,0 +1,10 @@
+{
+  "name": "Basil",
+  "short_name": "Basil",
+  "description": "Track your creative practice.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#17913b",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

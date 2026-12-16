@@ -1,0 +1,247 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Calendar, Clock, Lock, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { MediaFull } from '../components/Media'
+import { SnapButton } from '../components/Snap'
+import { Avatar, displayName, Empty, ErrorNote, PageSpinner } from '../components/ui'
+import { addComment, deleteActivity, deleteComment, fetchActivity, fetchComments, fetchSnappers } from '../lib/api'
+import { useMe } from '../lib/auth'
+import { useTypes } from '../lib/queries'
+import { formatDateTime, formatDuration, timeAgo } from '../lib/time'
+import type { Activity } from '../lib/types'
+
+export function ActivityDetail() {
+  const { id } = useParams()
+  const q = useQuery({ queryKey: ['activity', id], queryFn: () => fetchActivity(id!) })
+  if (q.isPending) return <PageSpinner />
+  if (q.error) return <ErrorNote error={q.error} />
+  if (!q.data) return <Empty icon="🤷" title="Activity not found">It may be private or deleted.</Empty>
+  return <Detail a={q.data} />
+}
+
+function Detail({ a }: { a: Activity }) {
+  const me = useMe()
+  const nav = useNavigate()
+  const qc = useQueryClient()
+  const { byId } = useTypes()
+  const type = byId.get(a.type_id)
+  const mine = a.user_id === me.id
+  const [menu, setMenu] = useState(false)
+  const [slide, setSlide] = useState(0)
+  const strip = useRef<HTMLDivElement>(null)
+
+  const del = useMutation({
+    mutationFn: () => deleteActivity(a),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['activities'] })
+      await qc.invalidateQueries({ queryKey: ['stats'] })
+      nav(`/u/${me.username}`, { replace: true })
+    },
+  })
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 px-4 pt-4">
+        <Avatar profile={a.profile} link size={44} />
+        <div className="min-w-0 flex-1">
+          <Link to={`/u/${a.profile.username}`} className="block truncate font-semibold">
+            {displayName(a.profile)}
+          </Link>
+          <div className="text-xs text-stone-500">@{a.profile.username}</div>
+        </div>
+        {mine && (
+          <div className="relative">
+            <button className="btn-ghost p-2" onClick={() => setMenu(!menu)} aria-label="More">
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
+            {menu && (
+              <div className="card absolute right-0 z-10 mt-1 w-40 overflow-hidden shadow-lg">
+                <Link to={`/a/${a.id}/edit`} className="flex items-center gap-2 px-4 py-3 text-sm hover:bg-stone-50">
+                  <Pencil className="h-4 w-4" /> Edit
+                </Link>
+                <button
+                  className="flex w-full items-center gap-2 px-4 py-3 text-sm text-red-600 hover:bg-stone-50"
+                  onClick={() => confirm('Delete this activity? This cannot be undone.') && del.mutate()}
+                >
+                  <Trash2 className="h-4 w-4" /> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="px-4 pt-4">
+        <h1 className="text-2xl leading-tight font-bold">{a.title || 'Untitled session'}</h1>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          <Stat label="Type" value={`${type?.emoji ?? ''} ${type?.name ?? ''}`} />
+          <Stat label="Time" value={formatDuration(a.duration_seconds)} icon={<Clock className="h-3.5 w-3.5" />} />
+          <Stat
+            label="Visibility"
+            value={a.visibility === 'private' ? 'Only you' : 'Public'}
+            icon={a.visibility === 'private' ? <Lock className="h-3.5 w-3.5" /> : undefined}
+          />
+        </div>
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-stone-500">
+          <Calendar className="h-3.5 w-3.5" /> {formatDateTime(a.started_at)}
+        </p>
+        {a.activity_tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {a.activity_tags.map(({ tag }) => (
+              <Link
+                key={tag.id}
+                to={`/u/${a.profile.username}?view=activities&type=${tag.type_id}&tag=${tag.id}`}
+                className="rounded-full bg-basil-50 px-2 py-0.5 text-xs font-medium text-basil-800"
+              >
+                #{tag.name}
+              </Link>
+            ))}
+          </div>
+        )}
+        {a.description && <p className="mt-4 whitespace-pre-line text-stone-700">{a.description}</p>}
+      </div>
+
+      {a.media.length > 0 && (
+        <div className="mt-4">
+          <div
+            ref={strip}
+            className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto bg-stone-900"
+            onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+          >
+            {a.media.map((m) => (
+              <div key={m.id} className="flex w-full shrink-0 snap-center items-center justify-center">
+                <MediaFull media={m} />
+              </div>
+            ))}
+          </div>
+          {a.media.length > 1 && (
+            <div className="mt-2 flex justify-center gap-1.5">
+              {a.media.map((m, i) => (
+                <button
+                  key={m.id}
+                  aria-label={`Show item ${i + 1}`}
+                  onClick={() => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' })}
+                  className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-4 bg-basil-600' : 'w-1.5 bg-stone-300'}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Snappers a={a} />
+      <Comments a={a} />
+      <ErrorNote error={del.error} />
+    </div>
+  )
+}
+
+function Stat({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+  return (
+    <div className="rounded-xl bg-white p-2.5 ring-1 ring-stone-200">
+      <div className="text-[11px] text-stone-500">{label}</div>
+      <div className="flex items-center gap-1 truncate font-semibold">
+        {icon}
+        {value}
+      </div>
+    </div>
+  )
+}
+
+function Snappers({ a }: { a: Activity }) {
+  const q = useQuery({ queryKey: ['snappers', a.id], queryFn: () => fetchSnappers(a.id) })
+  const people = q.data ?? []
+  return (
+    <div className="mt-4 flex items-center gap-3 border-y border-stone-200 bg-white px-3 py-2">
+      <SnapButton activity={a} />
+      <div className="flex -space-x-2">
+        {people.slice(0, 8).map((p) => (
+          <div key={p.id} className="rounded-full ring-2 ring-white">
+            <Avatar profile={p} size={26} link />
+          </div>
+        ))}
+      </div>
+      {people.length > 0 && (
+        <span className="truncate text-xs text-stone-500">
+          {people.length === 1 ? `${displayName(people[0])} snapped` : `${displayName(people[0])} + ${people.length - 1} snapped`}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function Comments({ a }: { a: Activity }) {
+  const me = useMe()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['comments', a.id], queryFn: () => fetchComments(a.id) })
+  const [body, setBody] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (location.hash === '#comments') ref.current?.scrollIntoView()
+  }, [])
+
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['comments', a.id] })
+    void qc.invalidateQueries({ queryKey: ['activities'] })
+  }
+  const add = useMutation({
+    mutationFn: () => addComment(a.id, me.id, body),
+    onSuccess: () => {
+      setBody('')
+      refresh()
+    },
+  })
+  const del = useMutation({ mutationFn: deleteComment, onSuccess: refresh })
+
+  return (
+    <div ref={ref} id="comments" className="px-4 py-4">
+      <h2 className="mb-3 font-bold">Comments</h2>
+      {q.data?.length === 0 && <p className="mb-3 text-sm text-stone-500">No comments yet. Say something nice.</p>}
+      <ul className="space-y-3">
+        {q.data?.map((c) => (
+          <li key={c.id} className="flex gap-2.5">
+            <Avatar profile={c.profile} size={32} link />
+            <div className="min-w-0 flex-1">
+              <div className="rounded-2xl rounded-tl-sm bg-white px-3 py-2 ring-1 ring-stone-200">
+                <Link to={`/u/${c.profile.username}`} className="text-sm font-semibold">
+                  {displayName(c.profile)}
+                </Link>
+                <p className="text-sm whitespace-pre-line text-stone-700">{c.body}</p>
+              </div>
+              <div className="mt-0.5 flex gap-3 pl-3 text-[11px] text-stone-400">
+                <span>{timeAgo(c.created_at)}</span>
+                {(c.user_id === me.id || a.user_id === me.id) && (
+                  <button onClick={() => confirm('Delete comment?') && del.mutate(c.id)} className="hover:text-red-600">
+                    Delete
+                  </button>
+                )}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-4 flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (body.trim()) add.mutate()
+        }}
+      >
+        <textarea
+          className="input min-h-11 resize-none py-2.5"
+          rows={1}
+          placeholder="Add a comment…"
+          maxLength={1000}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+        />
+        <button className="btn-primary h-11 w-11 shrink-0 p-0" disabled={!body.trim() || add.isPending} aria-label="Send">
+          <Send className="h-4 w-4" />
+        </button>
+      </form>
+      <ErrorNote error={add.error ?? del.error} />
+    </div>
+  )
+}

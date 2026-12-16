@@ -1,0 +1,71 @@
+export type Visibility = 'public' | 'private'
+export type MediaKind = 'image' | 'video' | 'audio'
+
+export interface Profile {
+  id: string
+  username: string
+  display_name: string
+  bio: string
+  avatar_path: string | null
+  timezone: string
+  created_at: string
+}
+
+export type ProfileLite = Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_path'>
+
+export interface ActivityType {
+  id: string
+  name: string
+  emoji: string
+  sort: number
+}
+
+export interface Tag {
+  id: number
+  type_id: string
+  name: string
+}
+
+export interface Media {
+  id: string
+  activity_id: string
+  kind: MediaKind
+  path: string
+  mime: string
+  position: number
+}
+
+export interface Activity {
+  id: string
+  user_id: string
+  type_id: string
+  title: string
+  description: string
+  started_at: string
+  duration_seconds: number
+  visibility: Visibility
+  created_at: string
+  profile: ProfileLite
+  activity_tags: { tag: Tag }[]
+  media: Media[]
+  snaps: { user_id: string }[]
+  comments: { count: number }[]
+}
+
+export interface Comment {
+  id: number
+  activity_id: string
+  user_id: string
+  body: string
+  created_at: string
+  profile: ProfileLite
+}
+
+/** Lightweight row used for streaks, heatmap and weekly summaries. */
+export interface StatRow {
+  id: string
+  type_id: string
+  started_at: string
+  duration_seconds: number
+  activity_tags: { tag_id: number }[]
+}
