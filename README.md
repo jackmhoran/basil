@@ -33,7 +33,7 @@ The site runs as a Cloudflare Worker that serves only static files (Cloudflare's
 npm run deploy   # builds with the values in .env.local, then uploads dist/ to Cloudflare
 ```
 
-The first deploy on a new machine needs a one-time `npx wrangler login`.
+Every push to `main` also deploys automatically through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). It reads the repo variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `CLOUDFLARE_ACCOUNT_ID`, plus the secret `CLOUDFLARE_API_TOKEN`. A manual `npm run deploy` needs a one-time `npx wrangler login` on that machine.
 
 On a phone, open the site and choose **Share → Add to Home Screen**. It opens full-screen like an app.
 
