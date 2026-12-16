@@ -1,5 +1,5 @@
 -- Basil: initial schema
--- Run this once in the Supabase SQL editor (or `npx supabase db push`).
+-- Applied to the hosted project via the Supabase connector (version 20261216020839).
 
 -------------------------------------------------------------------------------
 -- Tables
