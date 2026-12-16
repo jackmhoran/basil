@@ -1,0 +1,12 @@
+// Cloudflare Workers static-assets deploy (the successor to Cloudflare Pages).
+// No server code: Cloudflare just serves the built SPA from ./dist.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "basil",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (e.g. /u/alice) get index.html so the React router can handle them.
+    "not_found_handling": "single-page-application"
+  }
+}

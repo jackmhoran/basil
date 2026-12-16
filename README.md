@@ -24,14 +24,16 @@ npm run dev                  # http://localhost:5173
 ```
 The URL and key are under **Project Settings → API**. Use the anon or publishable key, never the `service_role` or secret key. The anon key is safe in the browser because row level security protects every table.
 
-### 3. Deploy (free) on Cloudflare Pages
-1. Push this folder to a GitHub repository.
-2. In Cloudflare, go to **Workers & Pages → Create → Pages → Connect to Git** and pick the repository.
-3. Set the build command to `npm run build` and the output directory to `dist`.
-4. Add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-5. Copy the `*.pages.dev` URL back into Supabase's **Site URL**.
+### 3. Deploy (free) on Cloudflare
+Live at **https://basil.basil-create.workers.dev**.
 
-`public/_redirects` already sends every route to the single-page app.
+The site runs as a Cloudflare Worker that serves only static files (Cloudflare's successor to Pages; static file requests are free and unlimited). The config is [`wrangler.jsonc`](wrangler.jsonc). Unknown paths fall back to `index.html` so links like `/u/alice` work.
+
+```bash
+npm run deploy   # builds with the values in .env.local, then uploads dist/ to Cloudflare
+```
+
+The first deploy on a new machine needs a one-time `npx wrangler login`.
 
 On a phone, open the site and choose **Share → Add to Home Screen**. It opens full-screen like an app.
 

@@ -8,7 +8,7 @@ Mobile-first web app. Brand color is **basil green** (`#17913b`).
 | Piece | Choice | Cost at 2–10 users |
 |---|---|---|
 | Frontend | Vite + React + TypeScript + Tailwind, single-page app | — |
-| Hosting | Cloudflare Pages (static SPA, free, commercial use allowed, unmetered bandwidth) | $0 |
+| Hosting | Cloudflare Workers static assets (free, commercial use allowed, unmetered static requests) | $0 |
 | Backend | Supabase Free: Postgres + Auth + Storage + Row Level Security | $0 |
 | Media | Supabase Storage (private bucket, signed URLs) | $0 |
 
