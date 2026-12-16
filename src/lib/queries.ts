@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { fetchActivities, fetchTags, fetchTypes, PAGE_SIZE, type ActivityFilter } from './api'
+import { fetchActivities, fetchTags, fetchTypes, fetchUnreadCount, PAGE_SIZE, type ActivityFilter } from './api'
+import { useMe } from './auth'
 import type { ActivityType, Tag } from './types'
 
 export function useTypes() {
@@ -25,4 +26,13 @@ export function useActivityList(key: unknown[], filter: ActivityFilter, enabled 
   })
   const items = useMemo(() => q.data?.pages.flat() ?? [], [q.data])
   return { ...q, items }
+}
+
+export function useUnreadCount() {
+  const me = useMe()
+  return useQuery({
+    queryKey: ['notifications', 'unread', me.id],
+    queryFn: () => fetchUnreadCount(me.id),
+    refetchInterval: 30_000,
+  })
 }

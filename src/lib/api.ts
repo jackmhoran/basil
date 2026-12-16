@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Activity, ActivityType, Comment, Profile, ProfileLite, StatRow, Tag, Visibility } from './types'
+import type { Activity, ActivityType, AppNotification, Comment, Profile, ProfileLite, StatRow, Tag, Visibility } from './types'
 
 export const PAGE_SIZE = 15
 
@@ -198,6 +198,29 @@ export async function addComment(activityId: string, userId: string, body: strin
 
 export async function deleteComment(id: number) {
   check(await supabase.from('comments').delete().eq('id', id))
+}
+
+// --- Notifications ---------------------------------------------------------------------
+
+export async function fetchNotifications(userId: string): Promise<AppNotification[]> {
+  return check(
+    await supabase
+      .from('notifications')
+      .select(`id,kind,created_at,read_at,actor:profiles!notifications_actor_id_fkey(${PROFILE_LITE}),activity:activities(id,title,type_id),comment:comments(body)`)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(60),
+  ) as unknown as AppNotification[]
+}
+
+export async function fetchUnreadCount(userId: string): Promise<number> {
+  const res = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null)
+  if (res.error) throw new Error(res.error.message)
+  return res.count ?? 0
+}
+
+export async function markNotificationsRead(userId: string) {
+  check(await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', userId).is('read_at', null))
 }
 
 // --- Account ---------------------------------------------------------------------------

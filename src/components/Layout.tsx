@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Home, Search, UserRound } from 'lucide-react'
+import { Bell, Home, Search, UserRound } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
@@ -7,6 +7,7 @@ import { logoGeometry } from './logoGeometry'
 import { TypeMark } from './brand'
 import { formatClock } from '../lib/time'
 import { timer, useTimer } from '../lib/timer'
+import { useUnreadCount } from '../lib/queries'
 
 /** The Basil mark: a circle with a leaf cut out of it. Drawn in currentColor; the cutout is transparent. */
 export function LogoMark({ className }: { className?: string }) {
@@ -75,6 +76,24 @@ function DockLink({ to, end, label, children }: { to: string; end?: boolean; lab
   )
 }
 
+function BellLink() {
+  const unread = useUnreadCount().data ?? 0
+  return (
+    <NavLink
+      to="/notifications"
+      aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
+      className={({ isActive }) => clsx('icon-btn relative bg-surface shadow-card', isActive ? 'text-ink' : 'text-stone-600')}
+    >
+      <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
+      {unread > 0 && (
+        <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-basil-600 px-1 font-mono text-[10px] font-semibold text-white ring-2 ring-paper">
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
+    </NavLink>
+  )
+}
+
 export function Layout() {
   const me = useMe()
   return (
@@ -83,6 +102,7 @@ export function Layout() {
         <Link to="/">
           <Logo />
         </Link>
+        <BellLink />
       </header>
       <main className="pb-40">
         <Outlet />

@@ -7,6 +7,7 @@ import { ActivityDetail } from './pages/ActivityDetail'
 import { EditActivity, NewActivity } from './pages/ActivityForm'
 import { Login, Signup } from './pages/Auth'
 import { Feed } from './pages/Feed'
+import { Notifications } from './pages/Notifications'
 import { People } from './pages/People'
 import { Profile } from './pages/Profile'
 import { Record } from './pages/Record'
@@ -57,6 +58,7 @@ const router = createBrowserRouter([
           { path: '/a/:id/edit', element: <EditActivity /> },
           { path: '/u/:username', element: <Profile /> },
           { path: '/settings', element: <Settings /> },
+          { path: '/notifications', element: <Notifications /> },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
       },

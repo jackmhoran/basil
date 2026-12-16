@@ -69,3 +69,15 @@ export interface StatRow {
   duration_seconds: number
   activity_tags: { tag_id: number }[]
 }
+
+export type NotificationKind = 'snap' | 'comment' | 'follow'
+
+export interface AppNotification {
+  id: number
+  kind: NotificationKind
+  created_at: string
+  read_at: string | null
+  actor: ProfileLite
+  activity: { id: string; title: string; type_id: string } | null
+  comment: { body: string } | null
+}
