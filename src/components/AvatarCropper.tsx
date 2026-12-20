@@ -204,7 +204,7 @@ export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-stone-950 text-white"
+      className="fixed inset-0 z-[100] flex flex-col bg-stone-950 pt-[env(safe-area-inset-top)] text-white"
       role="dialog"
       aria-modal="true"
       aria-label="Crop profile photo"
@@ -224,7 +224,7 @@ export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel
         <div
           ref={stage}
           className="relative aspect-square cursor-grab touch-none overflow-hidden rounded-tile bg-black select-none active:cursor-grabbing"
-          style={{ width: 'min(100%, 28rem, calc(100dvh - 13rem))' }}
+          style={{ width: 'min(100%, 28rem, calc(100dvh - 13rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)))' }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

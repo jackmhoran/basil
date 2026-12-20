@@ -14,6 +14,7 @@ import { FollowButton } from '../components/FollowButton'
 import { useFollowStatus } from '../lib/follows'
 import { ShareButton } from '../components/Share'
 import { ProjectCard } from '../components/ProjectBits'
+import { SafetyMenu } from '../components/SafetyMenu'
 import { Avatar, Empty, ErrorNote, LoadMore, PageSpinner } from '../components/ui'
 import { fetchFollowCounts, fetchProfileByUsername, fetchProjects, fetchStatRows } from '../lib/api'
 import { useMe } from '../lib/auth'
@@ -92,7 +93,7 @@ function ProfileContent({ profile }: { profile: P }) {
     <div>
       <Header profile={profile} isMe={profile.id === me.id} />
 
-      <div role="tablist" className="sticky top-14 z-10 mt-2 flex border-b border-stone-200 bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150">
+      <div role="tablist" className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 mt-2 flex border-b border-stone-200 bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150">
         {(['progress', 'activities', 'projects', 'gallery'] as const).map((v) => (
           <button
             key={v}
@@ -134,7 +135,12 @@ function Header({ profile, isMe, locked = false }: { profile: P; isMe: boolean; 
 
   return (
     <div className="px-4 pt-2 pb-1">
-      {!isMe && <BackButton className="mb-1" />}
+      {!isMe && (
+        <div className="mb-1 flex items-center justify-between">
+          <BackButton />
+          <SafetyMenu kind="profile" targetId={profile.id} person={profile} className="icon-btn -mr-2" />
+        </div>
+      )}
       <div className="flex items-center gap-3">
         <Avatar profile={profile} size={48} />
         <div className="min-w-0 flex-1">

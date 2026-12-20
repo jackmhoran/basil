@@ -2,13 +2,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Camera, Lock, LogOut } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { BackButton } from '../components/BackButton'
-import { Avatar, ErrorNote, Spinner } from '../components/ui'
+import { PushOptIn } from '../components/PushOptIn'
+import { Avatar, displayName, ErrorNote, Spinner } from '../components/ui'
 import { deleteAccount, updateProfile, usernameAvailable } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { uploadAvatar } from '../lib/media'
+import { useBlocks, useUnblock } from '../lib/safety'
+import { signOut } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import { localTimezone } from '../lib/time'
 
@@ -184,6 +187,10 @@ export function Settings() {
         </button>
       </div>
 
+      <PushOptIn always />
+
+      <BlockedAccounts />
+
       <form onSubmit={changePassword} className="space-y-3">
         <h2 className="text-xl font-semibold">Account</h2>
         <p className="text-sm text-stone-500">Signed in as {session?.user.email}</p>
@@ -200,7 +207,7 @@ export function Settings() {
         <button
           className="btn-secondary w-full"
           onClick={async () => {
-            await supabase.auth.signOut()
+            await signOut()
             qc.clear()
             nav('/login')
           }}
@@ -211,6 +218,47 @@ export function Settings() {
           Delete account
         </button>
       </div>
+
+      <nav aria-label="About Basil" className="flex justify-center gap-6 text-sm font-medium text-stone-500">
+        <Link to="/terms" className="py-2 hover:text-ink">
+          Terms
+        </Link>
+        <Link to="/privacy" className="py-2 hover:text-ink">
+          Privacy
+        </Link>
+        <Link to="/support" className="py-2 hover:text-ink">
+          Support
+        </Link>
+      </nav>
+    </div>
+  )
+}
+
+/** Only there if you've blocked someone. */
+function BlockedAccounts() {
+  const blocks = useBlocks()
+  const { unblock, busyId, error } = useUnblock()
+  if (!blocks.error && !blocks.data?.length) return null
+  return (
+    <div className="space-y-3">
+      <h2 className="text-xl font-semibold">Blocked accounts</h2>
+      {!!blocks.data?.length && (
+        <ul className="card divide-y divide-stone-200/70 overflow-hidden">
+          {blocks.data.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+              <Avatar profile={p} size={40} />
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate font-semibold">{displayName(p)}</p>
+                <p className="truncate font-mono text-[11px] text-stone-500">@{p.username}</p>
+              </div>
+              <button type="button" className="btn-secondary btn-sm shrink-0" disabled={busyId !== null} onClick={() => void unblock(p)}>
+                Unblock
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorNote error={error ?? blocks.error} />
     </div>
   )
 }

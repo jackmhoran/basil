@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
+import { PushOptIn } from '../components/PushOptIn'
 import { invalidateFollows, useFollowStatus } from '../lib/follows'
 import { SnapIcon } from '../components/Snap'
 import { Avatar, displayName, Empty, ErrorNote, PageSpinner } from '../components/ui'
 import { acceptFollower, fetchNotifications, markNotificationsRead, removeFollower } from '../lib/api'
 import { useMe } from '../lib/auth'
+import { clearBadge } from '../lib/push'
 import { timeAgo } from '../lib/time'
 import type { AppNotification, NotificationKind } from '../lib/types'
 
@@ -124,6 +126,7 @@ export function Notifications() {
     marked.current = true
     const unread = list.data.filter((n) => !n.read_at).map((n) => n.id)
     setFresh(new Set(unread))
+    void clearBadge()
     if (unread.length)
       void markNotificationsRead(me.id).then(() => {
         qc.setQueryData(['notifications', 'unread', me.id], 0)
@@ -144,6 +147,7 @@ export function Notifications() {
     <div className="px-3 pt-1 pb-4">
       <BackButton />
       <h1 className="mt-1 px-1 pb-3 text-[26px] font-semibold">Notifications</h1>
+      <PushOptIn className="mb-4" />
       <ErrorNote error={list.error} />
       {!items.length && !list.error && (
         <Empty icon={<Bell className="h-7 w-7" />} title="All quiet">

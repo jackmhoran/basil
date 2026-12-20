@@ -37,6 +37,9 @@ Every push to `main` also deploys automatically through [`.github/workflows/depl
 
 On a phone, open the site and choose **Share → Add to Home Screen**. It opens full-screen like an app.
 
+### 4. iPhone app
+See [IOS.md](IOS.md).
+
 ## Free-tier notes
 - Supabase Free pauses a project after **7 days without activity**. Restore it from the dashboard (it stays restorable for 90 days).
 - Storage is capped at **1 GB** and egress (data served) at **5 GB a month**. The app enforces these limits before upload:

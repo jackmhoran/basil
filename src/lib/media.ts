@@ -38,7 +38,7 @@ export function validateFile(file: File): string | null {
   return null
 }
 
-/** Downscale + re-encode images to WebP to keep storage tiny. GIFs pass through. */
+/** Downscale + re-encode images to WebP (JPEG where WebP can't be written) to keep storage tiny. GIFs pass through. */
 export async function compressImage(file: File, maxPx = LIMITS.imageMaxPx, quality = 0.85): Promise<Blob> {
   if (file.type === 'image/gif') return file
   try {
@@ -49,9 +49,18 @@ export async function compressImage(file: File, maxPx = LIMITS.imageMaxPx, quali
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h)
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(bitmap, 0, 0, w, h)
     bitmap.close()
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', quality))
+    const encode = (type: string) => new Promise<Blob | null>((res) => canvas.toBlob(res, type, quality))
+    let blob = await encode('image/webp')
+    if (blob?.type !== 'image/webp') {
+      // Safari and the iPhone app can't write WebP and hand back a huge PNG instead. JPEG has no transparency, so put white behind it.
+      ctx.globalCompositeOperation = 'destination-over'
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, w, h)
+      blob = await encode('image/jpeg')
+    }
     if (!blob) return file
     return blob.size < file.size ? blob : file
   } catch {

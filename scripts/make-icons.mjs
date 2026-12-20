@@ -3,6 +3,7 @@
 // and the vein is left in the circle's colour. All coordinates are in a 100×100 box.
 import { Resvg } from '@resvg/resvg-js'
 import { writeFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 
 const GREEN = '#17913b'
 const f = (n) => +n.toFixed(2)
@@ -46,6 +47,30 @@ function png(svg, size, file) {
   console.log(`${file} (${size}px, ${(out.length / 1024).toFixed(1)} KB)`)
 }
 
+/** Same, but without an alpha channel: the App Store rejects icons that have one, even if fully opaque. */
+function opaquePng(svg, size, file) {
+  const { width, height, pixels } = new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render()
+  const raw = Buffer.alloc(height * (1 + width * 3))
+  for (let y = 0, o = 0; y < height; y++) {
+    raw[o++] = 0
+    for (let x = 0; x < width; x++) for (let c = 0; c < 3; c++) raw[o++] = pixels[(y * width + x) * 4 + c]
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const out = Buffer.alloc(body.length + 8)
+    out.writeUInt32BE(data.length, 0)
+    body.copy(out, 4)
+    out.writeUInt32BE(crc32(body), body.length + 4)
+    return out
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 2, 0, 0, 0], 8)
+  writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]))
+  console.log(`${file} (${size}px, opaque)`)
+}
+
 // Favicon: the green mark on a transparent background (crisp at any size).
 writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${mark(GREEN)}</svg>\n`)
 console.log('public/favicon.svg')
@@ -56,6 +81,12 @@ png(appIcon(0.86), 192, 'public/icon-192.png')
 png(appIcon(0.86), 512, 'public/icon-512.png')
 // Android "maskable": the launcher may crop to a circle, so keep the mark inside the middle 80%.
 png(appIcon(0.8), 512, 'public/icon-maskable-512.png')
+
+// iOS app: the App Store icon, and a launch screen with a small green mark on paper.
+const ios = 'ios/App/App/Assets.xcassets'
+opaquePng(appIcon(0.86), 1024, `${ios}/AppIcon.appiconset/AppIcon-512@2x.png`)
+const splash = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f4f2ee"/><g transform="translate(45 45) scale(0.1)">${mark(GREEN)}</g></svg>`
+for (const suffix of ['', '-1', '-2']) png(splash, 2732, `${ios}/Splash.imageset/splash-2732x2732${suffix}.png`)
 
 // Geometry for the in-app <Logo /> component.
 writeFileSync(

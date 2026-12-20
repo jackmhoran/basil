@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { fetchProfileById } from './api'
+import { hideSplash } from './native'
 import { supabase } from './supabase'
 import type { Profile } from './types'
 
@@ -34,11 +35,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enabled: !!userId,
   })
 
+  const busy = loading || (!!userId && profileQ.isPending)
+  useEffect(() => {
+    if (!busy) hideSplash()
+  }, [busy])
+
   return (
     <Ctx.Provider
       value={{
         session,
-        loading: loading || (!!userId && profileQ.isPending),
+        loading: busy,
         profile: profileQ.data ?? null,
         refreshProfile: () => void profileQ.refetch(),
       }}

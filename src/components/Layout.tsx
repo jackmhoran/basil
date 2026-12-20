@@ -48,7 +48,7 @@ function TimerPill() {
   return (
     <Link
       to="/record"
-      className="fixed inset-x-4 bottom-[calc(max(0.875rem,env(safe-area-inset-bottom))+5rem)] z-30 mx-auto flex max-w-sm items-center justify-between rounded-full bg-surface/90 py-1.5 pr-1.5 pl-4 shadow-float backdrop-blur-xl"
+      className="hide-on-keyboard fixed inset-x-4 bottom-[calc(max(0.875rem,env(safe-area-inset-bottom))+5rem)] z-30 mx-auto flex max-w-sm items-center justify-between rounded-full bg-surface/90 py-1.5 pr-1.5 pl-4 shadow-float backdrop-blur-xl"
     >
       <span className="flex items-center gap-2 text-sm font-medium">
         <span className="relative flex h-2.5 w-2.5">
@@ -191,7 +191,7 @@ export function Layout() {
   const me = useMe()
   return (
     <div className="mx-auto min-h-dvh max-w-xl">
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-paper/80 px-4 backdrop-blur-xl backdrop-saturate-150">
+      <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between bg-paper/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
         <Link to="/">
           <Logo />
         </Link>
@@ -202,7 +202,7 @@ export function Layout() {
       </main>
       <TimerPill />
       <ScrollRestoration getKey={(loc) => loc.pathname} />
-      <nav className="fixed inset-x-0 bottom-[max(0.875rem,env(safe-area-inset-bottom))] z-30 px-4">
+      <nav className="hide-on-keyboard fixed inset-x-0 bottom-[max(0.875rem,env(safe-area-inset-bottom))] z-30 px-4">
         <div className="relative mx-auto flex h-[68px] max-w-sm items-center rounded-full bg-surface/85 py-1.5 pr-1.5 pl-2 shadow-float backdrop-blur-xl backdrop-saturate-150">
           <DockLink to="/" end label="Feed">
             <Home className="h-[22px] w-[22px]" strokeWidth={2} />

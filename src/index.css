@@ -154,6 +154,21 @@ h3 {
   @apply relative isolate overflow-hidden rounded-hero bg-basil-600 text-white;
 }
 
+/* iPhone app: the dock and timer pill step aside while the keyboard is up (see lib/native.ts). */
+@utility hide-on-keyboard {
+  .keyboard-open & {
+    display: none;
+  }
+}
+/* iPhone app: feel like an app, not a page. Text you'd want to copy stays selectable. */
+html.native {
+  -webkit-touch-callout: none;
+}
+html.native :is(button, nav, header, [role='tablist']) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

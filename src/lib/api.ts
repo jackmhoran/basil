@@ -1,3 +1,4 @@
+import { disablePushForSignOut } from './push'
 import { supabase } from './supabase'
 import type { Activity, ActivityType, AppNotification, Comment, Media, Profile, ProfileLite, Project, ProjectSummary, StatRow, Tag, Visibility } from './types'
 
@@ -301,12 +302,32 @@ export async function markNotificationsRead(userId: string) {
 
 // --- Account ---------------------------------------------------------------------------
 
+/** Every file under media/<user>/, including leftovers no session points to anymore. */
+async function allMediaPaths(userId: string): Promise<string[]> {
+  const bucket = supabase.storage.from('media')
+  const list = async (folder: string) => {
+    const out: { name: string }[] = []
+    for (let offset = 0; ; offset += 100) {
+      const { data, error } = await bucket.list(folder, { limit: 100, offset })
+      if (error) throw error
+      out.push(...data)
+      if (data.length < 100) return out
+    }
+  }
+  const paths: string[] = []
+  for (const folder of await list(userId)) for (const f of await list(`${userId}/${folder.name}`)) paths.push(`${userId}/${folder.name}/${f.name}`)
+  return paths
+}
+
 export async function deleteAccount(userId: string) {
-  const media = check(await supabase.from('activity_media').select('path').eq('user_id', userId)) as { path: string }[]
-  const paths = media.map((m) => m.path)
-  for (let i = 0; i < paths.length; i += 100) await supabase.storage.from('media').remove(paths.slice(i, i + 100))
+  const paths = await allMediaPaths(userId)
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await supabase.storage.from('media').remove(paths.slice(i, i + 100))
+    if (error) throw error
+  }
   const avatars = await supabase.storage.from('avatars').list(userId)
   if (avatars.data?.length) await supabase.storage.from('avatars').remove(avatars.data.map((o) => `${userId}/${o.name}`))
+  await disablePushForSignOut()
   check(await supabase.rpc('delete_my_account'))
   await supabase.auth.signOut()
 }

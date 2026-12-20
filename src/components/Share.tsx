@@ -2,9 +2,11 @@ import clsx from 'clsx'
 import { Check, Link as LinkIcon, Mail, MessageCircle, MoreHorizontal, Share, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
+import { nativeShare } from '../lib/native'
+import { SITE_URL } from '../lib/site'
 
 type ShareProps = {
-  /** App path to share, e.g. `/a/<id>` or `/u/<username>`. The shared URL is `origin + path`. */
+  /** App path to share, e.g. `/a/<id>` or `/u/<username>`. The shared URL is the website's address + path. */
   path: string
   title: string
   text?: string
@@ -14,6 +16,9 @@ type ShareProps = {
 }
 
 const SHEET_MS = 220
+
+/** In the iPhone app the page's own origin isn't a web address, so links point at the website. */
+const shareUrl = (path: string) => (window.location.protocol.startsWith('http') ? window.location.origin : SITE_URL) + path
 
 /** True on phones/tablets, where `navigator.share` opens the real OS share sheet. */
 function prefersNativeShare() {
@@ -57,7 +62,8 @@ export function ShareButton({ path, title, text, className, children }: SharePro
     // The trigger lives inside clickable cards and links.
     e.preventDefault()
     e.stopPropagation()
-    const url = window.location.origin + path
+    const url = shareUrl(path)
+    if (await nativeShare({ title, text, url })) return
     if (prefersNativeShare()) {
       try {
         await navigator.share({ title, text, url })
@@ -84,7 +90,7 @@ export function ShareButton({ path, title, text, className, children }: SharePro
       </button>
       {open && (
         <ShareSheet
-          url={window.location.origin + path}
+          url={shareUrl(path)}
           title={title}
           text={text}
           onClosed={() => {

@@ -206,7 +206,7 @@ export function VideoEditor({
   const working = phase.kind === 'working'
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex flex-col bg-stone-950 text-white">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-stone-950 pt-[env(safe-area-inset-top)] text-white">
       <div className="flex h-14 shrink-0 items-center justify-between px-2">
         <button type="button" className="btn text-stone-300" onClick={onCancel} disabled={working}>
           Cancel

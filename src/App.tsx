@@ -1,12 +1,13 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Outlet, createBrowserRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { Layout, Logo } from './components/Layout'
 import { PageSpinner } from './components/ui'
 import { clearNext, peekNext, rememberNext, useAuth } from './lib/auth'
+import { initNative } from './lib/native'
 import { isConfigured } from './lib/supabase'
 import { ActivityDetail } from './pages/ActivityDetail'
 import { EditActivity, NewActivity } from './pages/ActivityForm'
-import { Login, Signup } from './pages/Auth'
+import { Login, ResetPassword, Signup } from './pages/Auth'
 import { Feed } from './pages/Feed'
 import { Notifications } from './pages/Notifications'
 import { People } from './pages/People'
@@ -14,6 +15,18 @@ import { Profile } from './pages/Profile'
 import { Project } from './pages/Project'
 import { Record } from './pages/Record'
 import { Settings } from './pages/Settings'
+
+const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })))
+const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })))
+const Support = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Support })))
+
+function OpenPage() {
+  return (
+    <Suspense fallback={<PageSpinner />}>
+      <Outlet />
+    </Suspense>
+  )
+}
 
 function RequireAuth() {
   const { session, profile, loading, refreshProfile } = useAuth()
@@ -23,7 +36,7 @@ function RequireAuth() {
   }, [session])
   if (loading) return <PageSpinner />
   if (!session) {
-    rememberNext(loc.pathname + loc.search)
+    rememberNext(loc.pathname + loc.search + loc.hash)
     return <Navigate to="/login" replace />
   }
   if (!profile)
@@ -54,6 +67,16 @@ const router = createBrowserRouter([
     ],
   },
   {
+    // Readable signed in or out: the App Store links to these.
+    element: <OpenPage />,
+    children: [
+      { path: '/reset', element: <ResetPassword /> },
+      { path: '/terms', element: <Terms /> },
+      { path: '/privacy', element: <Privacy /> },
+      { path: '/support', element: <Support /> },
+    ],
+  },
+  {
     element: <RequireAuth />,
     children: [
       {
@@ -75,6 +98,8 @@ const router = createBrowserRouter([
     ],
   },
 ])
+
+if (isConfigured) initNative((path) => void router.navigate(path))
 
 function NotConfigured() {
   return (

@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { setSnap } from '../lib/api'
 import { useMe } from '../lib/auth'
+import { tapHaptic } from '../lib/native'
 import type { Activity } from '../lib/types'
 
 /** Finger snap: thumb pressed against the middle finger, other fingers curled, with spark lines. */
@@ -41,6 +42,7 @@ export function SnapButton({ activity, showCount = true, onPage = false }: { act
     setCount((c) => c + (next ? 1 : -1))
     if (next) {
       setPop(true)
+      tapHaptic()
       setTimeout(() => setPop(false), 300)
     }
     try {

@@ -8,13 +8,15 @@ import { ProjectPill } from '../components/ProjectBits'
 import { BackButton } from '../components/BackButton'
 import { FollowButton } from '../components/FollowButton'
 import { useFollowStatus } from '../lib/follows'
+import { ReportSheet } from '../components/ReportSheet'
+import { SafetyMenu } from '../components/SafetyMenu'
 import { ShareButton } from '../components/Share'
 import { SnapButton } from '../components/Snap'
 import { Avatar, displayName, Empty, ErrorNote, PageSpinner } from '../components/ui'
 import { addComment, deleteActivity, deleteComment, fetchActivity, fetchActivityOwner, fetchComments, fetchSnappers } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { formatDateTime, formatDuration, timeAgo } from '../lib/time'
-import type { Activity } from '../lib/types'
+import type { Activity, Comment } from '../lib/types'
 
 export function ActivityDetail() {
   const { id } = useParams()
@@ -93,6 +95,7 @@ function Detail({ a }: { a: Activity }) {
         {a.visibility === 'public' && (
           <ShareButton path={`/a/${a.id}`} title={a.title || 'Untitled session'} text={`${displayName(a.profile)}'s session on Basil`} className="icon-btn" />
         )}
+        {!mine && <SafetyMenu kind="activity" targetId={a.id} person={a.profile} />}
         {mine && (
           <div className="relative">
             <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="More">
@@ -231,9 +234,11 @@ function Snappers({ a }: { a: Activity }) {
 
 function Comments({ a }: { a: Activity }) {
   const me = useMe()
+  const nav = useNavigate()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['comments', a.id], queryFn: () => fetchComments(a.id) })
   const [body, setBody] = useState('')
+  const [reporting, setReporting] = useState<Comment | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -275,6 +280,11 @@ function Comments({ a }: { a: Activity }) {
                     Delete
                   </button>
                 )}
+                {c.user_id !== me.id && (
+                  <button onClick={() => setReporting(c)} aria-haspopup="dialog" className="hover:text-stone-600">
+                    Report
+                  </button>
+                )}
               </div>
             </div>
           </li>
@@ -300,6 +310,16 @@ function Comments({ a }: { a: Activity }) {
         </button>
       </form>
       <ErrorNote error={add.error ?? del.error} />
+      {reporting && (
+        <ReportSheet
+          kind="comment"
+          targetId={reporting.id}
+          person={reporting.profile}
+          onClosed={() => setReporting(null)}
+          // Blocking the session's owner hides this page; blocking anyone else only hides their comments.
+          onBlocked={() => reporting.user_id === a.user_id && void nav('/', { replace: true })}
+        />
+      )}
     </div>
   )
 }
